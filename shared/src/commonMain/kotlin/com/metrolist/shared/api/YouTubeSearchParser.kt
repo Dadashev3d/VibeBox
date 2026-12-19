@@ -2,8 +2,12 @@ package com.metrolist.shared.api
 
 import com.metrolist.shared.api.YouTubeResponseParser.findFirstObject
 import com.metrolist.shared.api.YouTubeResponseParser.parseItem
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -36,6 +40,61 @@ internal object YouTubeSearchParser {
                 cardShelf["subtitleBadges"]?.let { put("subtitleBadges", it) }
             },
         )
+
+    /**
+     * Songs under an artist card read "<localized type> • <duration>" plus a play count and name no artist.
+     * Only the English type is recognised by the item parser, so drop the label here and use the card's artist.
+     */
+    internal fun parseCardRow(
+        row: JsonObject,
+        cardItem: YTItem?,
+    ): YTItem? {
+        val item =
+            row["musicResponsiveListItemRenderer"]?.jsonObject
+                ?: row["musicTwoRowItemRenderer"]?.jsonObject
+                ?: row
+        val parsed = parseItem(item)
+        if (parsed !is SongItem || cardItem !is ArtistItem || parsed.artists.any { it.id != null }) return parsed
+
+        val columns = item["flexColumns"]?.jsonArray.orEmpty()
+        var playCount: String? = null
+        val metadataColumns =
+            columns.drop(1).mapIndexedNotNull { index, column ->
+                val text = column.flexColumnText() ?: return@mapIndexedNotNull column
+                val runs = text["runs"]?.jsonArray.orEmpty()
+                val plain = runs.joinToString("") { it.runText() }.trim()
+                when {
+                    index == 0 -> column.withFlexColumnText(text.withoutCardTypeLabel())
+
+                    runs.none { it.jsonObject["navigationEndpoint"] != null } && plain.firstOrNull()?.isDigit() == true -> {
+                        playCount = plain
+                        null
+                    }
+
+                    else -> column
+                }
+            }
+        val song =
+            if (columns.size < 2) {
+                parsed
+            } else {
+                parseItem(JsonObject(item + ("flexColumns" to JsonArray(columns.take(1) + metadataColumns)))) as? SongItem ?: parsed
+            }
+        return song.copy(
+            artists = song.artists.ifEmpty { listOf(ArtistTiny(cardItem.id, cardItem.title, cardItem.thumbnail)) },
+            playCountText = song.playCountText ?: playCount,
+        )
+    }
+
+    private fun JsonElement.runText(): String = jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+    private fun JsonElement.flexColumnText(): JsonObject? =
+        jsonObject["musicResponsiveListItemFlexColumnRenderer"]?.jsonObject?.get("text")?.jsonObject
+
+    private fun JsonElement.withFlexColumnText(text: JsonObject): JsonObject {
+        val key = "musicResponsiveListItemFlexColumnRenderer"
+        return JsonObject(jsonObject + (key to JsonObject(jsonObject.getValue(key).jsonObject + ("text" to text))))
+    }
 
     private fun JsonObject.withoutCardTypeLabel(): JsonObject {
         val runs = get("runs")?.jsonArray ?: return this
@@ -104,7 +163,7 @@ internal object YouTubeSearchParser {
                 if (cardItem != null) items.add(completeCardItem(cardItem))
 
                 cardShelf["contents"]?.jsonArray?.forEach { item ->
-                    val ytItem = parseItem(item.jsonObject)
+                    val ytItem = parseCardRow(item.jsonObject, cardItem)
                     if (ytItem != null) items.add(ytItem)
                 }
                 return@forEach

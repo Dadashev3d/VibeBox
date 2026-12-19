@@ -1463,7 +1463,6 @@ private fun TopResultCard(
                                 itemContainer(song) {
                                     TopResultItem(
                                         item = song,
-                                        mainArtist = mainItem,
                                         textData = text,
                                         currentSongId = currentSongId,
                                         isPlaying = isPlaying,
@@ -1554,7 +1553,6 @@ private fun TopResultCard(
                                         itemContainer(song) {
                                             TopResultItem(
                                                 item = song,
-                                                mainArtist = mainItem,
                                                 textData = text,
                                                 currentSongId = currentSongId,
                                                 isPlaying = isPlaying,
@@ -1814,7 +1812,6 @@ private fun TopResultCard(
 @Composable
 private fun TopResultItem(
     item: YTItem,
-    mainArtist: ArtistItem,
     textData: SearchContentText,
     currentSongId: String?,
     isPlaying: Boolean,
@@ -1893,7 +1890,7 @@ private fun TopResultItem(
                 }
 
                 if (item is SongItem) {
-                    val artists = item.topResultArtists(mainArtist)
+                    val artists = item.artists.filter { it.hasName }
                     if (artists.isNotEmpty()) {
                         ArtistSubtitle(
                             artists = artists,
@@ -1943,15 +1940,6 @@ private fun TopResultItem(
 
 // YouTube sometimes sends a bare separator in place of a name.
 private val ArtistTiny.hasName get() = name.any(Char::isLetterOrDigit)
-
-internal fun SongItem.topResultArtists(mainArtist: ArtistItem): List<ArtistTiny> =
-    artists.filter { it.hasName }.filterNot { artist ->
-        if (artist.id.isNullOrBlank()) {
-            artist.name.trim().equals(mainArtist.title.trim(), ignoreCase = true)
-        } else {
-            artist.id == mainArtist.id || artist.id == mainArtist.channelId
-        }
-    }
 
 @Composable
 private fun SearchResultGroup(

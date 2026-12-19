@@ -7,6 +7,7 @@ import com.metrolist.shared.api.YouTubeResponseParser.findAllObjects
 import com.metrolist.shared.api.YouTubeResponseParser.findFirstObject
 import com.metrolist.shared.api.YouTubeResponseParser.parseItem
 import com.metrolist.shared.api.YouTubeResponseParser.runText
+import com.metrolist.shared.api.YouTubeSearchParser.parseCardRow
 import com.metrolist.shared.api.YouTubeSearchParser.parseCardShelfItem
 import com.metrolist.shared.api.YouTubeSearchParser.parseSearchResponse
 import com.metrolist.shared.auth.isDelegationInstallationOf
@@ -15,7 +16,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
@@ -169,27 +169,8 @@ internal class YouTubeSearchOperations(
                             allItems.add(cardItem to "Top result")
                         }
                         cardShelf["contents"]?.jsonArray?.forEach { item ->
-                            val itemObj = item.jsonObject
-                            val ytItem =
-                                parseItem(
-                                    itemObj["musicResponsiveListItemRenderer"]?.jsonObject
-                                        ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
-                                        ?: itemObj,
-                                )
-                            if (ytItem is SongItem && ytItem.artists.isEmpty() && cardItem is ArtistItem) {
-                                allItems.add(
-                                    ytItem.copy(
-                                        artists =
-                                            listOf(
-                                                ArtistTiny(
-                                                    id = cardItem.id,
-                                                    name = cardItem.title,
-                                                    thumbnail = cardItem.thumbnail,
-                                                ),
-                                            ),
-                                    ) to "Top result related",
-                                )
-                            } else if (ytItem != null) {
+                            val ytItem = parseCardRow(item.jsonObject, cardItem)
+                            if (ytItem != null) {
                                 allItems.add(ytItem to "Top result related")
                             }
                         }
