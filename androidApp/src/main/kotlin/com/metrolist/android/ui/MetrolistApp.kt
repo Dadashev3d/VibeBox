@@ -152,6 +152,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -242,7 +243,9 @@ import com.metrolist.android.ui.screens.settings.UpdatesScreen
 import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.ui.utils.resetHeightOffset
+import com.metrolist.android.ui.update.UpdateNotificationPermission
 import com.metrolist.android.update.AppUpdateManager
+import com.metrolist.android.update.LAUNCH_CHECK_INTERVAL_MILLIS
 import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
 import com.metrolist.android.utils.isAndroidAutomotive
@@ -611,14 +614,19 @@ fun MetrolistApp(
                 else -> false
             }
 
+        var startupUpdateCheckDone by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
-            if (!App.claimStartupUpdateCheck()) return@LaunchedEffect
+            if (!App.claimStartupUpdateCheck()) {
+                startupUpdateCheckDone = true
+                return@LaunchedEffect
+            }
             val previousVersion = Settings.shared.lastRunAppVersion
             val wasUpdated = previousVersion.isNotBlank() && previousVersion != BuildConfig.VERSION_NAME
             val available =
                 AppUpdateManager.checkAtStartup(
                     context = context,
                     networkEnabled = Settings.shared.checkForUpdates,
+                    minIntervalMillis = LAUNCH_CHECK_INTERVAL_MILLIS,
                 )
             if (available == null) {
                 Settings.shared.updatePromptVersion = ""
@@ -654,6 +662,29 @@ fun MetrolistApp(
             ) {
                 Settings.shared.lastRunAppVersion = BuildConfig.VERSION_NAME
             }
+            startupUpdateCheckDone = true
+        }
+
+        // Music keeps the process alive, so also look for a new version whenever the app is opened again.
+        val updateLifecycleOwner = LocalLifecycleOwner.current
+        LaunchedEffect(updateLifecycleOwner, startupUpdateCheckDone) {
+            if (!startupUpdateCheckDone) return@LaunchedEffect
+            updateLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                if (!Settings.shared.checkForUpdates) return@repeatOnLifecycle
+                val release =
+                    AppUpdateManager.checkAtStartup(
+                        context = context,
+                        networkEnabled = true,
+                        minIntervalMillis = LAUNCH_CHECK_INTERVAL_MILLIS,
+                    )
+                if (release != null && Settings.shared.updatePromptVersion != release.updateKey &&
+                    !(Settings.shared.autoInstallUpdates && AppUpdateManager.canInstallWithoutPrompt(context))
+                ) {
+                    Settings.shared.updatePromptVersion = release.updateKey
+                    Settings.shared.launchesSinceUpdatePrompt = 0
+                    updatePrompt = release
+                }
+            }
         }
 
         LaunchedEffect(Unit) {
@@ -686,6 +717,7 @@ fun MetrolistApp(
         }
 
         SupportPrompt()
+        UpdateNotificationPermission()
 
         PopupContent(updatePrompt) { release ->
             AlertDialog(

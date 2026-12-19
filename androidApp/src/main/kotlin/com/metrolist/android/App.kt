@@ -51,6 +51,7 @@ import com.metrolist.android.recognition.MusicRecognitionService
 import com.metrolist.android.scrobble.LastFmSessionNotification
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.update.AppUpdateManager
+import com.metrolist.android.update.UpdateCheckWorker
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.SentryManager
@@ -354,6 +355,7 @@ class App :
         }
 
         AppUpdateManager.ensureNotificationChannel(this)
+        runCatching { UpdateCheckWorker.schedule(this) }.onFailure { Timber.tag(TAG).w(it, "Could not schedule update checks") }
         val nm = NotificationManagerCompat.from(this)
         nm.createNotificationChannel(
             NotificationChannelCompat

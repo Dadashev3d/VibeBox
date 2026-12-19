@@ -215,6 +215,7 @@ object AppUpdateManager {
     suspend fun checkAtStartup(
         context: Context,
         networkEnabled: Boolean,
+        minIntervalMillis: Long = CHECK_INTERVAL_MILLIS,
     ): GitHubRelease? {
         if (!BuildConfig.UPDATER_ENABLED) return null
         if (Settings.shared.updateCacheSource != CACHE_SOURCE) {
@@ -227,7 +228,7 @@ object AppUpdateManager {
         }
         val now = System.currentTimeMillis()
         val lastAttempt = Settings.shared.lastUpdateCheckAttemptTimestamp
-        val checkIsDue = lastAttempt !in 1..now || now - lastAttempt >= CHECK_INTERVAL_MILLIS
+        val checkIsDue = lastAttempt !in 1..now || now - lastAttempt >= minIntervalMillis
         if (networkEnabled && checkIsDue) {
             return check(context, notify = Settings.shared.updateNotifications, preserveInstallError = true)
         }
@@ -235,6 +236,8 @@ object AppUpdateManager {
         val cached = withContext(Dispatchers.IO) { cachedAvailableRelease() }
         // A background download, playback-paused update, or notification-restored install failure must survive a startup check.
         when (val active = mutableState.value) {
+            // Another check is running and will publish its own result.
+            is AppUpdateState.Checking -> return cached
             is AppUpdateState.Downloading -> if (active.release.updateKey == cached?.updateKey) return cached
             is AppUpdateState.Downloaded -> if (active.release.updateKey == cached?.updateKey && active.file.isFile) return cached
             is AppUpdateState.Error -> if (active.failure == UpdateFailure.INSTALL) return cached
@@ -1053,6 +1056,8 @@ object AppUpdateManager {
     }
 }
 
+// GitHub caches the release list for a minute, so asking more often cannot find anything new.
+internal const val LAUNCH_CHECK_INTERVAL_MILLIS = 60 * 1_000L
 private const val CHECK_INTERVAL_MILLIS = 60 * 60 * 1_000L
 private const val CACHE_SOURCE = "github-releases-vibebox-v1"
 private val PREFERRED_APK_NAMES =
