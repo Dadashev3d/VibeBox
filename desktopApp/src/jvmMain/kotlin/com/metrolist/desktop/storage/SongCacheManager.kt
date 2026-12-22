@@ -109,7 +109,7 @@ data class CachedSongEntry(
                 listOf(
                     ArtistTiny(id = null, name = artist),
                 ),
-            thumbnail = thumbnailPath?.let { File(it).toURI().toString() },
+            thumbnail = thumbnailPath?.let { File(it).toPath().toUri().toString() },
             duration = null,
             album = null,
             isExplicit = explicitness == true,

@@ -7,7 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Tray as StockTray
 import androidx.compose.ui.window.WindowState
+import com.metrolist.desktop.generated.resources.Res as VibeBoxRes
+import com.metrolist.desktop.generated.resources.vibebox_logo
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.ListenTogetherState
@@ -16,7 +19,6 @@ import com.metrolist.desktop.window.DesktopApplicationScope
 import com.metrolist.desktop.window.IconResources
 import com.metrolist.desktop.window.runOnDesktopUiThread
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.tray_by
 import com.metrolist.shared.generated.resources.tray_hide_miniplayer
 import com.metrolist.shared.generated.resources.tray_hide_window
@@ -36,7 +38,13 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.utils.OsUtil
+import dev.nucleusframework.tray.Tray as NativeTray
 import dev.nucleusframework.window.tao.TaoWindow
+import java.awt.Desktop
+import java.awt.Frame
+import java.awt.Window
+import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -44,13 +52,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import java.awt.Desktop
-import java.awt.Frame
-import java.awt.Window
-import java.io.File
-import kotlin.time.Duration.Companion.milliseconds
-import androidx.compose.ui.window.Tray as StockTray
-import dev.nucleusframework.tray.Tray as NativeTray
 
 object ComposeTrayManager {
     init {
@@ -173,7 +174,7 @@ object ComposeTrayManager {
         val currentTrack = PlayerState.currentTrack
         val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
 
-        val icon = painterResource(Res.drawable.logo)
+        val icon = painterResource(VibeBoxRes.drawable.vibebox_logo)
 
         val strUnknownTitle = stringResource(Res.string.tray_unknown_title)
         val strUnknown = stringResource(Res.string.tray_unknown)
@@ -198,7 +199,7 @@ object ComposeTrayManager {
                 } else {
                     stringResource(Res.string.tray_tooltip_paused, title, artistStr)
                 }
-            } ?: "Metrolist"
+            } ?: "VibeBox"
 
         val currentArtistLabel =
             currentTrack?.let { track ->

@@ -39,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -50,6 +49,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
+import com.metrolist.desktop.generated.resources.Res as VibeBoxRes
+import com.metrolist.desktop.generated.resources.vibebox_logo
 import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.appLanguageChoices
 import com.metrolist.desktop.utils.pickDesktopFile
@@ -59,7 +60,6 @@ import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.finish
 import com.metrolist.shared.generated.resources.log_in
-import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.onboarding_backup_picker_error
 import com.metrolist.shared.generated.resources.onboarding_backup_picker_title
@@ -111,7 +111,6 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
         remember {
             buildList {
                 add(OnboardingPage.WELCOME)
-                if (isCrashReportingAvailable()) add(OnboardingPage.CRASH_REPORTS)
                 add(OnboardingPage.LANGUAGE_LYRICS)
                 add(OnboardingPage.PLAYBACK)
                 add(OnboardingPage.FINISH)
@@ -325,10 +324,9 @@ private fun DesktopOnboardingPage(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Image(
-                        painter = painterResource(Res.drawable.logo),
+                        painter = painterResource(VibeBoxRes.drawable.vibebox_logo),
                         contentDescription = null,
-                        colorFilter = ColorFilter.tint(colors.onSurface),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                     Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.weight(1f))
@@ -367,15 +365,6 @@ private fun DesktopOnboardingPage(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (content.page == OnboardingPage.WELCOME || content.page == OnboardingPage.CRASH_REPORTS) {
-                        val uriHandler = LocalUriHandler.current
-                        TextButton(
-                            onClick = { val _ = runCatching { uriHandler.openUri("https://metrolist.cc/privacy") } },
-                            shapes = ButtonDefaults.shapes(),
-                        ) {
-                            Text(stringResource(Res.string.privacy_policy))
-                        }
-                    }
                     Spacer(Modifier.weight(1f))
                     content.onBack?.let { back ->
                         TextButton(

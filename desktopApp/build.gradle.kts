@@ -821,7 +821,7 @@ compose.desktop {
                 "-XX:ErrorFile=${
                     when (platform) {
                         "linux" -> "\$METROLIST_JVM_ERROR_FILE"
-                        "win" -> "\$USERPROFILE/.local/state/metrolist/logs/hs_err_pid%p.log"
+                        "win" -> "\$USERPROFILE/.vibebox/state/metrolist/logs/hs_err_pid%p.log"
                         else -> "\$HOME/.local/state/metrolist/logs/hs_err_pid%p.log"
                     }
                 }",
@@ -833,7 +833,7 @@ compose.desktop {
                 "mac" -> targetFormats(TargetFormat.Dmg)
                 else -> targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
             }
-            packageName = "Metrolist"
+            packageName = "VibeBox"
             val versionMatch =
                 Regex("""^(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z0-9][A-Za-z0-9._-]*)?(?:\+[0-9A-Za-z.-]+)?$""")
                     .matchEntire(appVersion)
@@ -858,9 +858,9 @@ compose.desktop {
                 } else {
                     versionComponents.joinToString(".")
                 }
-            description = "Metrolist"
-            copyright = "© 2026 Metrolist"
-            vendor = "MetrolistGroup"
+            description = "VibeBox"
+            copyright = "GPL-3.0, based on Metrolist (C) 2026 Metrolist Project"
+            vendor = "VibeBox"
 
             appResourcesRootDir.set(nativeResourcesDir)
 
@@ -923,7 +923,7 @@ compose.desktop {
 
 val cdsCache =
     when (platform) {
-        "win" -> "\$LOCALAPPDATA/Metrolist/cache"
+        "win" -> "\$USERPROFILE/.vibebox/cache/cds"
         "mac" -> "\$HOME/Library/Caches/com.metrolist.desktop"
         else -> "\$METROLIST_CDS_CACHE"
     }

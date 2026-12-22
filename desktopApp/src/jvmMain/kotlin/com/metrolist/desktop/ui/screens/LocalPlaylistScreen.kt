@@ -231,15 +231,9 @@ private fun DownloadedPlaylistScreen() {
         emptyHint = stringResource(Res.string.downloaded_songs_empty_hint),
         collectionMetadata = snapshot.second,
         onRemoveSongs = { ids -> DownloadManager.deleteDownloadsAndAwait(ids) },
-        onClearCollection = DownloadManager::clearAllDownloads,
-        extraInfo = { _, _ ->
-            Icon(
-                MetrolistIcons.Outlined.Download,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
-        },
+        // The row already has the trash can of SongDownloadButton.
+        showRemoveButton = false,
+        onClearCollection = DownloadManager::clearAllDownloadsAndAwait,
     )
 }
 
@@ -414,6 +408,7 @@ private fun LocalPlaylistLayout(
     onHeaderAction: (() -> Unit)? = null,
     collectionMetadata: Map<String, CollectionMeta>? = null,
     onRemoveSongs: (suspend (Set<String>) -> Unit)? = null,
+    showRemoveButton: Boolean = true,
     onClearCollection: (suspend () -> Unit)? = null,
     onReorderSongs: ((List<SongItem>) -> Unit)? = null,
     hasMoreSongs: Boolean = false,
@@ -566,6 +561,7 @@ private fun LocalPlaylistLayout(
             pendingPlayState = pendingPlayState,
             onCollectionSortChange = { countSort = it == CollectionSort.MOST_PLAYED },
             onRemoveSongs = onRemoveSongs?.let { action -> { ids -> launchCollectionMutation { action(ids) } } },
+            showRemoveButton = showRemoveButton,
             onClearCollection = onClearCollection?.let { action -> { launchCollectionMutation(action) } },
             onReorderSongs = onReorderSongs,
             hasMoreSongs = hasMoreSongs,
@@ -647,7 +643,8 @@ private fun CachedSongEntry.toSafeSongItem(): SongItem {
             thumbnailPath
                 ?.let(::File)
                 ?.takeIf { it.exists() && it.length() > 0 }
-                ?.toURI()
+                ?.toPath()
+                ?.toUri()
                 ?.toString()
         }.getOrNull()
     return SongItem(

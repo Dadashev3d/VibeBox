@@ -1,0 +1,37 @@
+<resources>
+    <string name="remove_label">Удалить с компьютера</string>
+    <string name="remove_title">Удалить с компьютера?</string>
+    <string name="remove_body">Файл песни «%1$s» сотрётся с диска. Сама песня останется в аккаунте и будет играть через интернет.</string>
+    <string name="remove_all_title">Удалить всё с компьютера?</string>
+    <string name="remove_all_body">Файлы этих песен сотрутся с диска. Плейлист останется и будет играть через интернет.</string>
+    <string name="remove_yes">Удалить</string>
+    <string name="remove_no">Оставить</string>
+    <string name="removed">Удалено с компьютера</string>
+    <string name="remove_failed">Не удалилось: файл занят. Остановите песню и попробуйте ещё раз.</string>
+    <string name="song_not_downloaded">Эта песня не скачана. Нужен интернет.</string>
+    <string name="update_title">Вышла новая версия VibeBox %1$s</string>
+    <string name="update_get">Скачать</string>
+    <string name="update_later">Позже</string>
+    <string name="update_body">У вас стоит %1$s. Новая версия скачается прямо здесь, %2$s МБ. Песни и настройки сохранятся.</string>
+    <string name="update_loading_title">Скачивается VibeBox %1$s</string>
+    <string name="update_loading_body">Окно можно скрыть и слушать музыку дальше.</string>
+    <string name="update_unpacking">Готовлю файлы…</string>
+    <string name="update_hide">Скрыть</string>
+    <string name="update_cancel">Отмена</string>
+    <string name="update_ready_title">VibeBox %1$s готова</string>
+    <string name="update_ready_body">Программа закроется, обновится и сама откроется снова. Музыка на это время остановится.</string>
+    <string name="update_apply">Обновить</string>
+    <string name="update_closing">Обновляю. Программа сама откроется снова.</string>
+    <string name="update_error_title">Обновить не получилось</string>
+    <string name="update_error_network">Не удалось скачать новую версию. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="update_error_file">Новая версия скачалась с ошибкой, поэтому она не установлена. Попробуйте ещё раз чуть позже.</string>
+    <string name="update_error_space">На диске мало места. Освободите около 1 ГБ и попробуйте ещё раз.</string>
+    <string name="update_error_folder">Программа не может записать файлы в свою папку. Перенесите папку VibeBox в «Документы», откройте программу оттуда и попробуйте ещё раз.</string>
+    <string name="update_error_swap">Не удалось заменить файлы программы, осталась прежняя версия. Попробуйте ещё раз.</string>
+    <string name="update_retry">Повторить</string>
+    <string name="update_close">Закрыть</string>
+    <string name="greeting_morning">Доброе утро</string>
+    <string name="greeting_day">Добрый день</string>
+    <string name="greeting_evening">Добрый вечер</string>
+    <string name="greeting_night">Доброй ночи</string>
+</resources>

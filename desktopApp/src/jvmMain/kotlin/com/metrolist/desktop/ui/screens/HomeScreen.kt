@@ -2,6 +2,7 @@
 
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,7 +27,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.history.HistoryEntry
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.BrowseState
@@ -42,6 +50,10 @@ import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.RetryableError
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.ui.vibe.VibeContinueCard
+import com.metrolist.desktop.ui.vibe.VibeGreeting
+import com.metrolist.desktop.ui.vibe.VibeRecentSongs
+import com.metrolist.desktop.ui.vibe.vibeAppear
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.home_load_failed
 import com.metrolist.shared.generated.resources.pin_to_speed_dial
@@ -51,6 +63,7 @@ import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.EpisodeItem
@@ -110,6 +123,16 @@ fun HomeScreen() {
         }.collect { ArtistState.topBarScrollOffset = it }
     }
 
+    LaunchedEffect(Unit) { if (PlayerState.historyEntries.isEmpty()) PlayerState.refreshHistory() }
+    val played = PlayerState.historyEntries
+    val recent =
+        remember(played, uiState.keepListening) {
+            (played.map(::historySong) + uiState.keepListening)
+                .distinctBy(SongItem::id)
+        }
+    val resumed = PlayerState.currentTrack
+    val continued = resumed ?: recent.firstOrNull()
+
     Box(
         Modifier
             .fillMaxSize()
@@ -159,6 +182,10 @@ fun HomeScreen() {
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = MdSpacing.sm, bottom = 32.dp),
             header = { horizontalShelves ->
+                val side = if (horizontalShelves) 24.dp else 16.dp
+                item(key = "vibe_greeting") {
+                    HomeWidth { VibeGreeting(Modifier.vibeAppear(0).padding(start = side, end = side, top = 16.dp)) }
+                }
                 if (uiState.chips.isNotEmpty()) {
                     item(key = "chips") {
                         val scrollState = rememberScrollState()
@@ -170,9 +197,42 @@ fun HomeScreen() {
                                         selectedOption = uiState.selectedChip,
                                         onSelectionChange = HomeState::toggleChip,
                                         label = { it.title },
+                                        modifier = Modifier.fadeUnderArrows(scrollState),
+                                        contentPadding = PaddingValues(horizontal = side),
                                         scrollState = scrollState,
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+                if (uiState.selectedChip == null && continued != null) {
+                    item(key = "vibe_continue") {
+                        HomeWidth {
+                            VibeContinueCard(
+                                song = continued,
+                                isPlaying = resumed != null && PlayerState.isPlaying,
+                                isLoading = resumed != null && PlayerState.isPlaybackLoading,
+                                onOpen = { if (resumed != null) PlayerState.enterExpanded() else PlayerState.playTrack(continued) },
+                                onToggle = { if (resumed != null) PlayerState.togglePlay() else PlayerState.playTrack(continued) },
+                                modifier = Modifier.vibeAppear(1).padding(horizontal = side),
+                            )
+                        }
+                    }
+                    val others = recent.filter { it.id != continued.id }
+                    if (others.isNotEmpty()) {
+                        item(key = "vibe_recent") {
+                            HomeWidth {
+                                VibeRecentSongs(
+                                    songs = others,
+                                    onClick = { PlayerState.playTrack(it) },
+                                    onMenu = { song ->
+                                        selectedMenuItem = song
+                                        showSurpriseMenu = false
+                                        contextMenu.open()
+                                    },
+                                    modifier = Modifier.vibeAppear(2).padding(start = side, end = side, top = 8.dp, bottom = 8.dp),
+                                )
                             }
                         }
                     }
@@ -275,6 +335,37 @@ fun HomeScreen() {
         }
     }
 }
+
+@Composable
+private fun HomeWidth(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()) { content() }
+    }
+}
+
+/** The chips melt away under the round arrows instead of showing through around them. */
+private fun Modifier.fadeUnderArrows(state: ScrollState): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val clear = 44.dp.toPx() / size.width
+        val soft = 92.dp.toPx() / size.width
+        if (state.canScrollBackward) {
+            drawRect(Brush.horizontalGradient(clear to Color.Transparent, soft to Color.Black), blendMode = BlendMode.DstIn)
+        }
+        if (state.canScrollForward) {
+            drawRect(Brush.horizontalGradient(1f - soft to Color.Black, 1f - clear to Color.Transparent), blendMode = BlendMode.DstIn)
+        }
+    }
+
+private fun historySong(entry: HistoryEntry) =
+    SongItem(
+        id = entry.songId,
+        title = entry.title,
+        thumbnail = entry.thumbnailUrl,
+        artists = listOf(ArtistTiny(null, entry.artists)),
+        album = null,
+        duration = entry.duration,
+    )
 
 private fun openHomeItem(item: YTItem) {
     when (item) {

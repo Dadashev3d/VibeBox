@@ -142,6 +142,7 @@ fun StoredPlaylistContent(
     pendingPlayState: PendingCollectionPlayState = rememberPendingCollectionPlayState(id),
     onCollectionSortChange: (CollectionSort) -> Unit = {},
     onRemoveSongs: ((Set<String>) -> Unit)? = null,
+    showRemoveButton: Boolean = true,
     onClearCollection: (() -> Unit)? = null,
     onReorderSongs: ((List<SongItem>) -> Unit)? = null,
     hasMoreSongs: Boolean = false,
@@ -555,7 +556,7 @@ fun StoredPlaylistContent(
                             ) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.menu))
                             }
-                            if (selectionEnabled) {
+                            if (selectionEnabled && showRemoveButton) {
                                 IconButton(onClick = { onRemoveSongs(setOf(song.id)) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
                                         MetrolistIcons.Outlined.Delete,

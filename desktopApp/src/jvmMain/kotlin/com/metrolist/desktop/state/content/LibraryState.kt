@@ -13,6 +13,7 @@ import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadedFile
 import com.metrolist.shared.settings.NavItem
+import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.desktopDefaultOpenTab
 import com.metrolist.shared.settings.desktopSidebarNavItems
@@ -20,6 +21,17 @@ import com.metrolist.shared.settings.updateDefaultOpenTab
 import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+
+/** Sidebar entry of the downloaded songs; it exists only on the computer. */
+internal const val OFFLINE_NAV_ID = "offline"
+
+internal val OfflineScreen = Screen.AutoPlaylist("downloaded")
+
+internal fun List<NavItem>.withOffline(): List<NavItem> {
+    if (any { it.id == OFFLINE_NAV_ID }) return this
+    val afterLibrary = indexOfFirst { it.id == NavigationId.LIBRARY } + 1
+    return take(afterLibrary) + NavItem(OFFLINE_NAV_ID) + drop(afterLibrary)
+}
 
 object LibraryState {
     var downloadStates by mutableStateOf(DownloadManager.downloadStates.value)
@@ -62,7 +74,7 @@ object LibraryState {
     var libraryViewType by mutableStateOf(Settings.shared.libraryViewType)
         private set
 
-    var sidebarNavItems by mutableStateOf(Settings.shared.desktopSidebarNavItems())
+    var sidebarNavItems by mutableStateOf(Settings.shared.desktopSidebarNavItems().withOffline())
 
     var isEditingSidebar by mutableStateOf(false)
 

@@ -38,9 +38,12 @@ import com.metrolist.shared.generated.resources.muzyka_row_downloaded
 import com.metrolist.shared.model.SongItem
 import org.jetbrains.compose.resources.stringResource
 
-/** What the song rows need to show and change the offline copy of a song. Provided by the Android app. */
+/** What the song rows need to show and change the offline copy of a song. Provided by each app. */
 @Immutable
 interface SongDownloadControl {
+    /** When set, a downloaded song shows a trash can with this label instead of the check mark. */
+    val trashLabel: String? get() = null
+
     /** Download progress from 0 to 1 while the song is queued or downloading, otherwise null. */
     @Composable
     fun progress(songId: String): Float?
@@ -96,6 +99,9 @@ private fun strokeIcon(
 object MuzykaIcons {
     val Save by lazy { strokeIcon("MuzykaSave", "M12 4v11M7.5 11l4.5 4.500 4.500-4.500M5 20h14") }
     val Saved by lazy { strokeIcon("MuzykaSaved", "M2.500 12a9.500 9.500 0 1 0 19 0a9.500 9.500 0 1 0 -19 0", "M8 12.300l2.800 2.800L16 9.600") }
+    val Trash by lazy {
+        strokeIcon("MuzykaTrash", "M4 7h16", "M9 7V4.500h6V7", "M6 7l1 13h10l1-13", "M10 11v5.500", "M14 11v5.500")
+    }
 }
 
 /** Arrow, percent or check mark at the end of a song row. */
@@ -126,7 +132,12 @@ fun SongDownloadButton(
     ) {
         when {
             downloaded -> {
-                Icon(MuzykaIcons.Saved, stringResource(Res.string.muzyka_row_downloaded), tint = MaterialTheme.colorScheme.primary)
+                val trashLabel = control.trashLabel
+                Icon(
+                    imageVector = if (trashLabel == null) MuzykaIcons.Saved else MuzykaIcons.Trash,
+                    contentDescription = trashLabel ?: stringResource(Res.string.muzyka_row_downloaded),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
             }
 
             progress != null -> {

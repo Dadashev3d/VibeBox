@@ -5067,6 +5067,18 @@ object PlayerState {
 
     private fun cancelCrossfadeForManualAction() = transitions.cancel()
 
+    /** Lets go of downloaded files that are about to be deleted. The current song goes on from the network. */
+    internal fun releaseDownloadedFiles(songIds: Set<String>) {
+        val track = currentTrack
+        if (track == null || track.id !in songIds || castManager.state.value.isConnected) {
+            transitions.cancel()
+            return
+        }
+        val playing = player.wantsPlayback
+        pendingResumePosition = track.id to currentMediaPositionMs()
+        playTrackInternal(track, emptyList(), startPaused = !playing, resumeCurrent = true)
+    }
+
     fun seekRelative(deltaMs: Long) {
         if (isLiveStream) return
         val newPos = (currentMediaPositionMs() + deltaMs).coerceAtLeast(0L)

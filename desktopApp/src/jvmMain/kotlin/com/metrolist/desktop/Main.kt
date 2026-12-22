@@ -93,6 +93,8 @@ import com.metrolist.desktop.backup.DesktopBackupRestoreManager
 import com.metrolist.desktop.crash.DesktopCrashRecovery
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.di.composeStateModule
+import com.metrolist.desktop.generated.resources.Res as VibeBoxRes
+import com.metrolist.desktop.generated.resources.vibebox_logo
 import com.metrolist.desktop.history.HistoryRepository
 import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.input.desktopScrollConfig
@@ -124,6 +126,9 @@ import com.metrolist.desktop.ui.components.ShortcutsOverlay
 import com.metrolist.desktop.ui.components.TokenLoginDialog
 import com.metrolist.desktop.ui.components.UpdateArtworkTheme
 import com.metrolist.desktop.ui.components.VideoFullscreenOverlay
+import com.metrolist.desktop.ui.download.DesktopSongDownloadControl
+import com.metrolist.desktop.ui.download.SongDownloadDialogs
+import com.metrolist.desktop.ui.update.UpdateNotice
 import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
 import com.metrolist.desktop.ui.layouts.LayoutUtils
@@ -237,6 +242,7 @@ import com.metrolist.shared.ui.components.Dialog
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
+import com.metrolist.shared.ui.components.LocalSongDownloadControl
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.PlaylistSaveFeedback
 import com.metrolist.shared.ui.components.PlaylistSnackbarHost
@@ -261,6 +267,27 @@ import com.metrolist.shared.utils.PortableMode
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.utils.isCrashReportingAvailable
 import com.metrolist.shared.youtube.di.sharedModule
+import java.awt.Color as AwtColor
+import java.awt.Desktop
+import java.awt.Frame
+import java.awt.GraphicsEnvironment
+import java.awt.Toolkit
+import java.awt.desktop.AppReopenedListener
+import java.awt.event.HierarchyEvent
+import java.awt.event.HierarchyListener
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import java.io.File
+import java.lang.management.ManagementFactory
+import java.nio.file.Files
+import java.nio.file.Path
+import java.sql.DriverManager
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.imageio.ImageIO
+import javax.swing.JOptionPane
+import javax.swing.SwingUtilities
+import kotlin.coroutines.resume
+import kotlin.system.exitProcess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -285,27 +312,6 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import sun.misc.Signal
 import sun.misc.SignalHandler
-import java.awt.Desktop
-import java.awt.Frame
-import java.awt.GraphicsEnvironment
-import java.awt.Toolkit
-import java.awt.desktop.AppReopenedListener
-import java.awt.event.HierarchyEvent
-import java.awt.event.HierarchyListener
-import java.awt.event.WindowAdapter
-import java.awt.event.WindowEvent
-import java.io.File
-import java.lang.management.ManagementFactory
-import java.nio.file.Files
-import java.nio.file.Path
-import java.sql.DriverManager
-import java.util.concurrent.atomic.AtomicBoolean
-import javax.imageio.ImageIO
-import javax.swing.JOptionPane
-import javax.swing.SwingUtilities
-import kotlin.coroutines.resume
-import kotlin.system.exitProcess
-import java.awt.Color as AwtColor
 
 @Composable
 fun DesktopWindowScope.App(
@@ -324,7 +330,9 @@ fun DesktopWindowScope.App(
     RemoteApiHost(remember { GlobalContext.get().get<MusicDatabase>() }, playbackController)
     val downloadStates = LibraryState.downloadStates
     val downloadedSongIds = remember(downloadStates) { downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys }
+    val downloadControl = remember { DesktopSongDownloadControl(AppState.scope) }
     NavigationContentProvider(
+        LocalSongDownloadControl provides downloadControl,
         LocalNavigator provides navigator,
         LocalNavigationContainerState provides navigator.state.containers,
         LocalPlaybackController provides playbackController,
@@ -348,6 +356,8 @@ private fun DesktopWindowScope.AppContent(
     MetrolistTheme {
         val colorScheme = MaterialTheme.colorScheme
         ThemeWindowBackground(colorScheme.background)
+        SongDownloadDialogs()
+        UpdateNotice()
         val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded
         val playerVisibility = remember { MutableTransitionState(isExpandedPlayerVisible) }
         playerVisibility.targetState = isExpandedPlayerVisible
@@ -810,14 +820,14 @@ private suspend fun startupRuntimeAvailable(): Boolean {
         if (error !is Exception && error !is LinkageError) throw error
         val location = System.getProperty("java.io.tmpdir")
         val message =
-            "Metrolist cannot initialize its native runtime or temporary storage.\n\n" +
-                "Location: $location\n" +
-                "Error: ${error.message ?: error::class.simpleName}\n\n" +
-                "Free disk space or adjust the temporary directory, then restart Metrolist."
+            "VibeBox не может запустить встроенные библиотеки или записать временные файлы.\n\n" +
+                "Папка: $location\n" +
+                "Ошибка: ${error.message ?: error::class.simpleName}\n\n" +
+                "Освободите место на диске и запустите VibeBox снова."
         System.err.println(message)
         error.printStackTrace(System.err)
         withTimeoutOrNull(3_000L) { startup.windowShown.await() }
-        showStartupErrorDialog(message, "Metrolist startup error")
+        showStartupErrorDialog(message, "VibeBox не запустился")
         false
     } finally {
         probe?.let { val _ = runCatching { Files.deleteIfExists(it) } }
@@ -1028,17 +1038,6 @@ private fun exitOnOmarchy(): Nothing {
     exitProcess(1)
 }
 
-private fun iconGradient(
-    iconColor: Color,
-    start: Offset,
-    end: Offset,
-): Brush =
-    Brush.linearGradient(
-        colors = listOf(iconColor.copy(alpha = 0.8f), iconColor, iconColor.copy(alpha = 0.6f)),
-        start = start,
-        end = end,
-    )
-
 // The Dock shows through translucent icon pixels, so the macOS gradient blends toward white and black instead of fading.
 private fun macIconGradient(
     iconColor: Color,
@@ -1050,17 +1049,6 @@ private fun macIconGradient(
         start = start,
         end = end,
     )
-
-private fun DrawScope.drawIconForeground(
-    logoPainter: Painter,
-    iconColor: Color,
-    contentTopLeft: Offset,
-    contentSize: Size,
-) {
-    val center = contentTopLeft + Offset(contentSize.width / 2f, contentSize.height / 2f)
-    drawCircle(color = iconColor, radius = contentSize.minDimension / 2.5f, center = center)
-    drawIconLogo(logoPainter, iconColor, contentTopLeft, contentSize)
-}
 
 private fun DrawScope.drawIconLogo(
     logoPainter: Painter,
@@ -1484,22 +1472,6 @@ private fun runDesktopApp(args: Array<String>) {
         val iconColor =
             UiState.seedColor
 
-        val dynamicIcon =
-            remember(iconColor) {
-                object : Painter() {
-                    override val intrinsicSize: Size = Size(256f, 256f)
-
-                    override fun DrawScope.onDraw() {
-                        drawCircle(
-                            brush = iconGradient(iconColor, Offset.Zero, Offset(size.width, size.height)),
-                            radius = size.minDimension / 2,
-                            center = center,
-                        )
-                        drawIconForeground(logoPainter, iconColor, Offset.Zero, size)
-                    }
-                }
-            }
-
         if (OsUtil.isMac) {
             // macOS icons sit inside a "squircle" (rounded-square) inset from the full canvas,
             // unlike the plain circle used elsewhere. Taskbar.setIconImage() doesn't mask this
@@ -1584,7 +1556,7 @@ private fun runDesktopApp(args: Array<String>) {
             }
         }
 
-        val appTitle = if (BuildConfig.DEBUG) "Metrolist Debug" else "Metrolist"
+        val appTitle = if (BuildConfig.DEBUG) "VibeBox Debug" else "VibeBox"
         val windowTitle =
             if (backendReady) {
                 PlayerState.currentTrack?.takeIf { it.title.isNotBlank() }?.let { track ->
@@ -1600,7 +1572,7 @@ private fun runDesktopApp(args: Array<String>) {
             state = windowState,
             undecorated = isLinux && !useSystemWindowFrame,
             transparent = false,
-            icon = dynamicIcon,
+            icon = painterResource(VibeBoxRes.drawable.vibebox_logo),
             minimumSize = DpSize(800.dp, 500.dp),
         ) {
             LaunchedEffect(awtFrame, taoWindow) {

@@ -28,7 +28,6 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -46,19 +44,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDragHandle
-import androidx.compose.material3.WideNavigationRailDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -78,6 +73,8 @@ import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.state.content.LibraryState
+import com.metrolist.desktop.state.content.OFFLINE_NAV_ID
+import com.metrolist.desktop.state.content.OfflineScreen
 import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.AddToPlaylistDialog
@@ -93,21 +90,21 @@ import com.metrolist.desktop.ui.components.StandardBottomPlayer
 import com.metrolist.desktop.ui.components.TopBarWithPlayer
 import com.metrolist.desktop.ui.components.VideoMiniViewer
 import com.metrolist.desktop.ui.components.deviceConnectSideSheetWidth
+import com.metrolist.desktop.ui.vibe.VibeSidebar
 import com.metrolist.desktop.window.DesktopWindowScope
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.desktop_navigation_together
-import com.metrolist.shared.generated.resources.done
-import com.metrolist.shared.generated.resources.edit_sidebar
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.menu_history
+import com.metrolist.shared.generated.resources.muzyka_offline_tab
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.desktopDefaultOpenTab
+import com.metrolist.shared.ui.components.MuzykaIcons
 import com.metrolist.shared.ui.components.PlayerControlColors
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
@@ -121,9 +118,9 @@ import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
 import com.metrolist.shared.ui.navigation.navigationId
 import com.metrolist.shared.ui.navigation.screenForNavigationId
-import org.jetbrains.compose.resources.stringResource
 import java.awt.Cursor
 import kotlin.reflect.KMutableProperty0
+import org.jetbrains.compose.resources.stringResource
 
 data class LayoutState(
     val searchText: String,
@@ -140,7 +137,7 @@ private var selectedNavId by
     mutableStateOf(
         if (defaultOpenTabRoot(Settings.shared.desktopDefaultOpenTab()) == "LIBRARY") NavigationId.LIBRARY else NavigationId.HOME,
     )
-private var isSidebarExpanded by mutableStateOf(false)
+private var isSidebarExpanded by mutableStateOf(true)
 
 private fun currentSelectedNavIndex(
     visibleItems: List<NavItem>,
@@ -172,6 +169,7 @@ private fun navIcons(navId: String): Pair<ImageVector, ImageVector> =
     when (navId) {
         NavigationId.HOME -> MetrolistIcons.Outlined.Home to MetrolistIcons.Default.Home
         NavigationId.LIBRARY -> MetrolistIcons.Outlined.LibraryMusic to MetrolistIcons.Default.LibraryMusic
+        OFFLINE_NAV_ID -> MuzykaIcons.Save to MuzykaIcons.Save
         NavigationId.HISTORY -> MetrolistIcons.Outlined.MusicHistory to MetrolistIcons.Filled.MusicHistory
         NavigationId.STATISTICS -> MetrolistIcons.Outlined.SsidChart to MetrolistIcons.Filled.SsidChart
         NavigationId.LISTEN_TOGETHER -> MetrolistIcons.Outlined.Group to MetrolistIcons.Filled.Groups
@@ -207,6 +205,7 @@ private fun DesktopNavigationScaffold(
                 when (item.id) {
                     NavigationId.HOME -> Res.string.home
                     NavigationId.LIBRARY -> Res.string.filter_library
+                    OFFLINE_NAV_ID -> Res.string.muzyka_offline_tab
                     NavigationId.HISTORY -> Res.string.menu_history
                     NavigationId.STATISTICS -> Res.string.statistics
                     NavigationId.LISTEN_TOGETHER -> Res.string.desktop_navigation_together
@@ -221,125 +220,61 @@ private fun DesktopNavigationScaffold(
             )
         }
 
+    val onSelect = onSelect@{ id: String ->
+        val destination = (if (id == OFFLINE_NAV_ID) OfflineScreen else screenForNavigationId(id)) ?: return@onSelect
+        val reselectLibrary =
+            destination == Screen.Library && DesktopNavigation.navigator.state.topLevelRoute == Screen.Library
+        selectedNavId = id
+        searchText = ""
+        DesktopNavigation.navigate(destination)
+        if (reselectLibrary) onLibraryReselect()
+    }
+    // The page keeps its scroll position when the menu moves between the side and the bottom.
+    val currentContent by rememberUpdatedState(content)
+    val page = remember { movableContentOf { isRail: Boolean -> currentContent(isRail) } }
+
+    if (isNavigationRail) {
+        Row(modifier.fillMaxSize()) {
+            VibeSidebar(
+                items = allItems,
+                selectedKey = selectedNavId,
+                onSelect = onSelect,
+                expanded = isSidebarExpanded,
+                onToggle = {
+                    LibraryState.isEditingSidebar = false
+                    isSidebarExpanded = !isSidebarExpanded
+                },
+                editing = LibraryState.isEditingSidebar,
+                onEditingChange = { editing ->
+                    if (editing) isSidebarExpanded = true
+                    LibraryState.isEditingSidebar = editing
+                },
+                onReorder = { order ->
+                    LibraryState.saveSidebarNavItems(reorderSidebarNavItems(LibraryState.sidebarNavItems, order))
+                },
+                onToggleVisibility = { id ->
+                    LibraryState.saveSidebarNavItems(
+                        LibraryState.sidebarNavItems.map { if (it.id == id) it.copy(visible = !it.visible) else it },
+                    )
+                },
+                background = colorScheme.surfaceContainer,
+            )
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                CompositionLocalProvider(LocalContentColor provides colorScheme.onSurface) { page(true) }
+            }
+        }
+        return
+    }
+
     AdaptiveNavigationScaffold(
         layout = adaptiveLayout,
         items = allItems,
         selectedKey = selectedNavId,
-        onSelect = { id ->
-            val destination = screenForNavigationId(id) ?: return@AdaptiveNavigationScaffold
-            val reselectLibrary =
-                destination == Screen.Library && DesktopNavigation.navigator.state.topLevelRoute == Screen.Library
-            selectedNavId = id
-            searchText = ""
-            DesktopNavigation.navigate(destination)
-            if (reselectLibrary) onLibraryReselect()
-        },
+        onSelect = onSelect,
         modifier = modifier.fillMaxSize(),
-        navigationSuiteColors =
-            NavigationSuiteDefaults.colors(
-                wideNavigationRailColors =
-                    WideNavigationRailDefaults.colors(
-                        containerColor = colorScheme.surfaceContainer,
-                    ),
-            ),
         containerColor = colorScheme.background,
-        itemModifier = {
-            if (isNavigationRail) {
-                Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-            } else {
-                Modifier
-            }
-        },
-        isSidebarExpanded = isSidebarExpanded || LibraryState.isEditingSidebar,
-        isSidebarExpandable = true,
-        onToggleSidebar = {
-            if (LibraryState.isEditingSidebar) {
-                LibraryState.isEditingSidebar = false
-            }
-            isSidebarExpanded = !isSidebarExpanded
-        },
-        navigationHeader = { type ->
-            if (type == NavigationSuiteType.WideNavigationRailExpanded) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    IconButton(
-                        onClick = {
-                            if (LibraryState.isEditingSidebar) {
-                                LibraryState.isEditingSidebar = false
-                            }
-                            isSidebarExpanded = false
-                        },
-                        modifier = Modifier.size(48.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.AutoMirrored.Filled.MenuOpen,
-                            contentDescription = stringResource(Res.string.close),
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
-                        modifier = Modifier.size(36.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = if (LibraryState.isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
-                            contentDescription =
-                                stringResource(
-                                    if (LibraryState.isEditingSidebar) Res.string.done else Res.string.edit_sidebar,
-                                ),
-                            tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    IconButton(
-                        onClick = {
-                            LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar
-                            if (LibraryState.isEditingSidebar) {
-                                isSidebarExpanded = true
-                            }
-                        },
-                        modifier = Modifier.size(36.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = if (LibraryState.isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
-                            contentDescription =
-                                stringResource(
-                                    if (LibraryState.isEditingSidebar) Res.string.done else Res.string.edit_sidebar,
-                                ),
-                            tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-        },
-        isEditing = LibraryState.isEditingSidebar,
-        onReorderFinished = { order ->
-            LibraryState.saveSidebarNavItems(reorderSidebarNavItems(LibraryState.sidebarNavItems, order))
-        },
-        onToggleVisibility = { id ->
-            val newList =
-                LibraryState.sidebarNavItems.map {
-                    if (it.id == id) it.copy(visible = !it.visible) else it
-                }
-            LibraryState.saveSidebarNavItems(newList)
-        },
     ) {
-        content(isNavigationRail)
+        page(false)
     }
 }
 
@@ -378,13 +313,15 @@ private fun DesktopWindowScope.AdaptiveDesktopLayout(
     requestBackgroundFocus: () -> Unit,
     playerInTopBar: Boolean,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    // The frame around the page is darker than the page itself.
+    val appColors = MaterialTheme.colorScheme
+    val colorScheme = remember(appColors) { appColors.copy(surfaceContainer = appColors.surfaceDim) }
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val navigator = LocalNavigator.current
     val libraryGridState = rememberLazyGridState()
     var activeLibraryGridState by remember { mutableStateOf(libraryGridState) }
     val route = navigator.state.currentRoute
-    val routeNavigationId = route.navigationId
+    val routeNavigationId = route.navigationId ?: OFFLINE_NAV_ID.takeIf { route == OfflineScreen }
     val currentNavIndex = currentSelectedNavIndex(visibleItems, routeNavigationId ?: selectedNavId)
     val currentTitle by LayoutUtils.rememberCurrentTitle(route, visibleItems, currentNavIndex)
     val adaptiveLayout = currentAdaptiveLayout(AdaptiveFormFactor.DESKTOP, Settings.shared.forceBottomNavBar)

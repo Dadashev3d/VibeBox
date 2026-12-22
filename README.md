@@ -1,24 +1,29 @@
 # VibeBox
 
-Музыкальный плеер для Android: музыка с YouTube без рекламы, скачивание для прослушивания без интернета, русский и английский язык.
+Музыкальный плеер для Android и Windows: музыка с YouTube без рекламы, скачивание для прослушивания без интернета, русский и английский язык.
 
-A music player for Android: YouTube music without ads, offline downloads, Russian and English.
+A music player for Android and Windows: YouTube music without ads, offline downloads, Russian and English.
 
 ## Скачать / Download
 
-[Последняя версия / Latest release](https://github.com/Dadashev3d/VibeBox/releases/latest), файл `VibeBox.apk`. Установленное приложение само находит новые версии на этой странице, сверяет контрольную сумму и подпись.
+[Последняя версия / Latest release](https://github.com/Dadashev3d/VibeBox/releases/latest), файл `VibeBox.apk` для телефона или `VibeBox-Windows.zip` для компьютера (Windows 10 и 11, 64 бита). Установленное приложение само находит новые версии на этой странице и сверяет контрольную сумму, на телефоне ещё и подпись.
+
+На компьютере: распакуйте архив в любую папку и запустите `VibeBox.exe`. Первый запуск занимает до полуминуты. Программа не подписана, поэтому Windows может спросить, запускать ли её.
+
+On Windows, unpack `VibeBox-Windows.zip` anywhere and run `VibeBox.exe`. The first start takes up to half a minute. The program is not code signed.
 
 ## Основано на Metrolist / Based on Metrolist
 
 VibeBox is a modified version of [Metrolist](https://github.com/MetrolistGroup/Metrolist) 14.2.0 by MetrolistGroup and contributors, commit `837bf3e981fe672fa0f6a0a839017936b5235d6e`. VibeBox is not made, endorsed or supported by MetrolistGroup: please do not report VibeBox problems to them.
 
-Changes made to the original, 19 December 2026:
+Changes made to the original, 19 to 22 December 2026:
 
 - new name, icon, application ID, fonts and colours;
 - redesigned sign-in, home, player, mini player, search, library, playlist, album, account and offline screens;
 - downloads: automatic download of liked songs, Wi-Fi only mode, offline screen;
 - languages reduced to Russian and English, language choice on the first screen;
 - crash log upload and the Sentry reports are not part of the VibeBox build;
+- Windows version: new name, icon, menu, home screen and player bar, in-app updates from this repository;
 - updates come from this repository; nightly, root and Shizuku update options removed.
 
 Not affiliated with Google or YouTube. Using an unofficial client may violate the YouTube Terms of Service; you use it at your own risk.
@@ -29,9 +34,10 @@ JDK 25 and the Android SDK are required.
 
 ```
 ./gradlew :androidApp:assembleFossRelease
+./gradlew :desktopApp:assembleWindowsRelease
 ```
 
-The APK is unsigned; sign it with your own key. The desktop and iOS code from Metrolist is kept unchanged except for shared files and is not built for VibeBox.
+The APK is unsigned; sign it with your own key. The Windows ZIP is written to `dist` and has to be built on Windows. The iOS code from Metrolist is kept unchanged except for shared files and is not built for VibeBox.
 
 ## Лицензия / License
 

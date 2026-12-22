@@ -5,16 +5,21 @@
 
 package com.metrolist.desktop.state.app
 
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
+import com.metrolist.desktop.generated.resources.update_error_file
+import com.metrolist.desktop.generated.resources.update_error_folder
+import com.metrolist.desktop.generated.resources.update_error_network
+import com.metrolist.desktop.generated.resources.update_error_space
+import com.metrolist.desktop.generated.resources.update_error_swap
 import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.update.DesktopUpdateManager
 import com.metrolist.desktop.update.GitHubDesktopRelease
-import com.metrolist.desktop.update.desktopUpdateCheckIsDue
+import com.metrolist.desktop.update.UpdateException
+import com.metrolist.desktop.update.UpdateFailure
+import com.metrolist.desktop.update.VibeBoxInstaller
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
@@ -22,31 +27,24 @@ import com.metrolist.shared.api.artwork.DirectCanvasProvider
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.copied
-import com.metrolist.shared.generated.resources.could_not_download_update_manager
-import com.metrolist.shared.generated.resources.update_failed
-import com.metrolist.shared.generated.resources.updates_available_title
-import com.metrolist.shared.generated.resources.updates_title
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
-import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.update.UPDATE_CHANNEL_NIGHTLY
 import com.metrolist.shared.update.UPDATE_CHANNEL_STABLE
 import com.metrolist.shared.utils.OsUtil
-import com.metrolist.shared.utils.tryOpenUrl
 import dev.nucleusframework.share.ShareException
 import dev.nucleusframework.share.ShareSheet
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
-import kotlin.time.Duration.Companion.hours
+import com.metrolist.desktop.generated.resources.Res as VibeBoxRes
 
 object AppState {
     val directCanvasProvider by lazy { DirectCanvasProvider(GlobalYouTube.client) }
@@ -54,34 +52,17 @@ object AppState {
     internal val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     val snackbarHostState = SnackbarHostState()
 
+    private val installer by lazy { VibeBoxInstaller.default() }
     private var updateDownloadJob: Job? = null
-
-    private val updateInitialization: Job =
-        scope.launch {
-            applyReleases(DesktopUpdateManager.cachedReleases())
-            if (Settings.shared.checkForUpdates &&
-                desktopUpdateCheckIsDue(Settings.shared.lastUpdateCheckAttemptTimestamp, System.currentTimeMillis())
-            ) {
-                checkForUpdates(notify = true)
-            }
-        }
-
-    init {
-        // Hourly keeps nightly users current while staying far below GitHub's unauthenticated rate limit.
-        scope.launch {
-            while (true) {
-                delay(1.hours)
-                if (Settings.shared.checkForUpdates) checkForUpdates(notify = true)
-            }
-        }
-    }
+    private var updateSwapJob: Job? = null
+    private var announcedUpdateKey: String? = null
 
     private suspend fun applyReleases(releases: List<GitHubDesktopRelease>) {
         UiState.updateReleases = releases.filterNot { it.isNightly }
         val update = DesktopUpdateManager.availableUpdate(releases)
-        if (UiState.availableUpdate?.updateKey != update?.updateKey) UiState.updateDownloadError = null
+        val previous = UiState.availableUpdate
+        if (previous != null && previous.updateKey != update?.updateKey) UiState.updateDownloadError = null
         UiState.availableUpdate = update
-        UiState.canInstallUpdate = UiState.availableUpdate?.let { DesktopUpdateManager.canInstall(it) } == true
     }
 
     fun setFollowNightlyUpdates(enabled: Boolean) {
@@ -89,7 +70,6 @@ object AppState {
         if (!enabled && UiState.availableUpdate?.isNightly == true) {
             // The next check may fail or already be running; the old offer is no longer eligible.
             UiState.availableUpdate = null
-            UiState.canInstallUpdate = false
             UiState.updateDownloadError = null
         }
         checkForUpdates()
@@ -101,10 +81,10 @@ object AppState {
         UiState.updateCheckFailed = false
         scope.launch {
             try {
-                updateInitialization.join()
                 DesktopUpdateManager.check().fold(
                     onSuccess = {
                         applyReleases(it)
+                        AppLogger.info("Updates", "Newest ${it.firstOrNull()?.version}, offered ${UiState.availableUpdate?.version}")
                         UiState.hasCheckedForUpdates = true
                         if (notify) notifyUpdateAvailable()
                     },
@@ -121,21 +101,11 @@ object AppState {
 
     private fun notifyUpdateAvailable() {
         val release = UiState.availableUpdate ?: return
-        if (!Settings.shared.updateNotifications || Settings.shared.lastNotifiedUpdateVersion == release.updateKey) return
-        scope.launch {
-            Settings.shared.lastNotifiedUpdateVersion = release.updateKey
-            val result =
-                snackbarHostState.showSnackbar(
-                    message = getString(Res.string.updates_available_title, release.version),
-                    actionLabel = getString(Res.string.updates_title),
-                    withDismissAction = true,
-                    duration = SnackbarDuration.Long,
-                )
-            if (result == SnackbarResult.ActionPerformed) {
-                UiState.selectedSettingsPage = SettingsPageId.UPDATES
-                UiState.showSettings = true
-            }
-        }
+        if (UiState.isDownloadingUpdate) return
+        // "Later" lasts until the next start.
+        if (!Settings.shared.updateNotifications || announcedUpdateKey == release.updateKey) return
+        announcedUpdateKey = release.updateKey
+        UiState.updateNotice = release
     }
 
     @Volatile
@@ -196,49 +166,72 @@ object AppState {
         }
     }
 
+    /** Removes leftovers of the last update and remembers to say so if it did not work out. */
+    suspend fun finishPreviousUpdate() {
+        if (installer.finishPrevious()) {
+            AppLogger.warning("Updates", "The last update did not replace the files")
+            UiState.updateDownloadError = getString(VibeBoxRes.string.update_error_swap)
+        }
+    }
+
+    /** Opens the update window and starts the download unless it is already running or done. */
     fun installUpdate() {
         val release = UiState.availableUpdate ?: return
-        if (UiState.isDownloadingUpdate || UiState.isCheckingForUpdates || UiState.updateManagerStarted) return
+        if (UiState.updateManagerStarted) return
+        UiState.updateNotice = release
+        if (UiState.isDownloadingUpdate || UiState.updateReadyKey == release.updateKey) return
         UiState.isDownloadingUpdate = true
         UiState.updateDownloadError = null
+        UiState.updateReadyKey = null
+        UiState.updateProgress = 0
         updateDownloadJob =
             scope.launch {
                 try {
-                    if (!DesktopUpdateManager.canInstall(release)) {
-                        openUpdateRelease(release)
-                        return@launch
-                    }
-                    DesktopUpdateManager
-                        .downloadAndLaunch(release.tagName, release.installer?.digest) {
-                            withContext(Dispatchers.Main) { UiState.updateManagerStarted = true }
-                        }.fold(
-                            onSuccess = {},
-                            onFailure = {
-                                AppLogger.warning("Updates", "Update manager download failed", it)
-                                UiState.updateDownloadError = getString(Res.string.could_not_download_update_manager)
-                            },
-                        )
+                    installer.prepare(release) { UiState.updateProgress = it }
+                    AppLogger.info("Updates", "Version ${release.version} is ready to be installed")
+                    UiState.updateReadyKey = release.updateKey
+                    UiState.updateNotice = release
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLogger.warning("Updates", "Version ${release.version} was not downloaded", e)
+                    UiState.updateDownloadError = updateErrorText(e)
+                    UiState.updateNotice = release
                 } finally {
                     UiState.isDownloadingUpdate = false
                 }
             }
     }
 
-    fun openUpdateRelease(release: GitHubDesktopRelease) {
-        tryOpenUrl(release.url) { opened ->
-            if (!opened) {
-                scope.launch {
-                    val message = getString(Res.string.update_failed)
-                    UiState.updateDownloadError = message
-                    snackbarHostState.showSnackbar(message)
+    /** Hands the ready files to the swap script and closes the program, the script opens the new version. */
+    fun applyUpdate() {
+        if (UiState.updateManagerStarted || updateSwapJob?.isActive == true) return
+        updateSwapJob =
+            scope.launch {
+                try {
+                    installer.launchSwap()
+                    UiState.updateManagerStarted = true
+                } catch (e: UpdateException) {
+                    AppLogger.warning("Updates", "The update did not start", e)
+                    UiState.updateReadyKey = null
+                    UiState.updateDownloadError = updateErrorText(e)
                 }
             }
-        }
     }
+
+    private suspend fun updateErrorText(error: Exception): String =
+        getString(
+            when ((error as? UpdateException)?.reason) {
+                UpdateFailure.NETWORK -> VibeBoxRes.string.update_error_network
+                UpdateFailure.NO_SPACE -> VibeBoxRes.string.update_error_space
+                UpdateFailure.FOLDER -> VibeBoxRes.string.update_error_folder
+                UpdateFailure.BROKEN_FILE, null -> VibeBoxRes.string.update_error_file
+            },
+        )
 
     fun cancelUpdateDownload() {
         updateDownloadJob?.cancel()
-        DesktopUpdateManager.cancelDownload()
+        installer.cancel()
     }
 
     suspend fun release() {

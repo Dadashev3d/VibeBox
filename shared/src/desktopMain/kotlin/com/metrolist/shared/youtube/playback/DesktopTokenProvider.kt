@@ -89,10 +89,7 @@ class DesktopTokenProvider internal constructor(
 
     companion object {
         private const val TAG = "DesktopTokenProvider"
-        private const val POT_PROVIDER_REPOSITORY = "jim60105/bgutil-ytdlp-pot-provider-rs"
-        private const val POT_PROVIDER_VERSION = "v0.8.1"
         private const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
-        private const val MAX_SIDECAR_DOWNLOAD_BYTES = 64L * 1024L * 1024L
         private const val MAX_SIDECAR_RESPONSE_BYTES = 1 * 1024 * 1024
         private const val MAX_SIDECAR_LOG_LINE = 500
         private const val PROCESS_STOP_TIMEOUT_SECONDS = 1L
@@ -773,86 +770,15 @@ class DesktopTokenProvider internal constructor(
         }.getOrDefault(false)
     }
 
-    /** Downloads the upstream sidecar into $XDG_CACHE_HOME/metrolist/bgutil-pot-provider when absent. */
-    private suspend fun cachedSidecarPath(spec: BinarySpec): String? {
-        val cacheRoot = File(XdgUtils.getXdgCacheHome(), "metrolist/bgutil-pot-provider")
-        val target = File(cacheRoot, spec.binaryFileName)
-        if (isLikelyNativeBinary(target)) {
-            if (sha256(target) == spec.assetSha256) {
-                if (target.canExecute()) return target.absolutePath
-                if (target.setExecutable(true) && target.canExecute()) return target.absolutePath
-            } else {
-                YtLogger.w(TAG, "Cached PO token sidecar failed its pinned SHA-256 check")
-            }
+    /** VibeBox never downloads the sidecar; it only uses a verified copy that is already on the disk. */
+    private fun cachedSidecarPath(spec: BinarySpec): String? {
+        val target = File(File(XdgUtils.getXdgCacheHome(), "metrolist/bgutil-pot-provider"), spec.binaryFileName)
+        if (!isLikelyNativeBinary(target)) return null
+        if (sha256(target) != spec.assetSha256) {
+            YtLogger.w(TAG, "Cached PO token sidecar failed its pinned SHA-256 check")
+            return null
         }
-
-        val download = File(cacheRoot, "${spec.assetName}.download")
-        return try {
-            cacheRoot.mkdirs()
-            download.delete()
-            downloadAsset(spec.assetName, download)
-            check(sha256(download) == spec.assetSha256) { "Downloaded PO token sidecar failed its SHA-256 check" }
-            check(isLikelyNativeBinary(download)) { "Downloaded PO token sidecar is not a native executable" }
-            val _ =
-                runCatching {
-                    Files.move(
-                        download.toPath(),
-                        target.toPath(),
-                        StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING,
-                    )
-                }.getOrElse {
-                    Files.move(download.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                }
-            if (!target.setExecutable(true) || !target.canExecute()) {
-                YtLogger.w(TAG, "Downloaded PO token sidecar is not executable")
-                null
-            } else {
-                target.absolutePath
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            YtLogger.w(TAG, "Bootstrap of PO token sidecar failed type=${e::class.simpleName}")
-            null
-        } finally {
-            download.delete()
-        }
-    }
-
-    private suspend fun downloadAsset(
-        assetName: String,
-        destination: File,
-    ) {
-        val url =
-            "https://github.com/$POT_PROVIDER_REPOSITORY/releases/download/$POT_PROVIDER_VERSION/$assetName"
-        YtLogger.d(TAG, "Downloading pinned PO token sidecar asset=$assetName version=$POT_PROVIDER_VERSION")
-        client.prepareGet(url).execute { response ->
-            check(response.status.isSuccess()) { "PO token sidecar download returned HTTP ${response.status.value}" }
-            val expectedLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-            check(expectedLength == null || expectedLength in 1..MAX_SIDECAR_DOWNLOAD_BYTES) {
-                "PO token sidecar download exceeded its size limit"
-            }
-            var downloadedLength = 0L
-            val channel = response.bodyAsChannel()
-            val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
-            FileOutputStream(destination).use { output ->
-                while (true) {
-                    val count = channel.readAvailable(buffer, 0, buffer.size)
-                    if (count == -1) break
-                    if (count == 0) continue
-                    check(downloadedLength <= MAX_SIDECAR_DOWNLOAD_BYTES - count) {
-                        "PO token sidecar download exceeded its size limit"
-                    }
-                    output.write(buffer, 0, count)
-                    downloadedLength += count
-                }
-            }
-            check(downloadedLength > 0L) { "PO token sidecar download was empty" }
-            check(expectedLength == null || downloadedLength == expectedLength) {
-                "PO token sidecar download was incomplete"
-            }
-        }
+        return target.absolutePath.takeIf { target.canExecute() }
     }
 
     private fun sha256(file: File): String {

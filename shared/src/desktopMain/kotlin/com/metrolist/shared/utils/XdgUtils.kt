@@ -8,6 +8,11 @@ package com.metrolist.shared.utils
 import java.io.File
 
 object XdgUtils {
+    private val isWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+
+    /** Everything VibeBox stores on Windows lives here, apart from any installed Metrolist. */
+    fun windowsAppHome(): File = File(System.getProperty("user.home"), ".vibebox")
+
     fun getXdgDataHome(): File = portable("data") ?: getSystemXdgDataHome()
 
     /** The user's real data home, for desktop integration that must stay visible to the system in portable mode. */
@@ -28,6 +33,16 @@ object XdgUtils {
         variable: String,
         fallback: String,
     ): File {
+        if (isWindows) {
+            val name =
+                when (variable) {
+                    "XDG_DATA_HOME" -> "data"
+                    "XDG_CACHE_HOME" -> "cache"
+                    "XDG_STATE_HOME" -> "state"
+                    else -> "config"
+                }
+            return File(windowsAppHome(), name)
+        }
         val env = System.getenv(variable)
         return if (env != null && File(env).isAbsolute) {
             File(env)

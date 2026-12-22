@@ -1,0 +1,37 @@
+<resources>
+    <string name="remove_label">Delete from the computer</string>
+    <string name="remove_title">Delete from the computer?</string>
+    <string name="remove_body">The file of “%1$s” will be erased from the disk. The song stays in your account and still plays over the internet.</string>
+    <string name="remove_all_title">Delete everything from the computer?</string>
+    <string name="remove_all_body">The files of these songs will be erased from the disk. The playlist stays and still plays over the internet.</string>
+    <string name="remove_yes">Delete</string>
+    <string name="remove_no">Keep</string>
+    <string name="removed">Deleted from the computer</string>
+    <string name="remove_failed">Not deleted: the file is in use. Stop the song and try again.</string>
+    <string name="song_not_downloaded">This song is not downloaded. It needs internet.</string>
+    <string name="update_title">VibeBox %1$s is out</string>
+    <string name="update_get">Download</string>
+    <string name="update_later">Later</string>
+    <string name="update_body">You have %1$s. The new version downloads right here, %2$s MB. Your songs and settings stay.</string>
+    <string name="update_loading_title">Downloading VibeBox %1$s</string>
+    <string name="update_loading_body">You can hide this window and keep listening.</string>
+    <string name="update_unpacking">Preparing the files…</string>
+    <string name="update_hide">Hide</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_ready_title">VibeBox %1$s is ready</string>
+    <string name="update_ready_body">VibeBox will close, update itself and open again. The music stops for that moment.</string>
+    <string name="update_apply">Update</string>
+    <string name="update_closing">Updating. VibeBox will open again by itself.</string>
+    <string name="update_error_title">The update did not work</string>
+    <string name="update_error_network">Could not download the new version. Check the internet and try again.</string>
+    <string name="update_error_file">The new version arrived damaged, so it was not installed. Try again a little later.</string>
+    <string name="update_error_space">There is not enough free space on the disk. Free up about 1 GB and try again.</string>
+    <string name="update_error_folder">VibeBox cannot write to its own folder. Move the VibeBox folder to Documents, open it from there and try again.</string>
+    <string name="update_error_swap">Could not replace the program files, so the old version is still here. Try again.</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_close">Close</string>
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_day">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="greeting_night">Good night</string>
+</resources>

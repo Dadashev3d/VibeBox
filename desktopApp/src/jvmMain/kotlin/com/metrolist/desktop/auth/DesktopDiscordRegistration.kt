@@ -23,10 +23,8 @@ internal fun registerDesktopDiscordCallback(displayName: String): Boolean =
                 .orElse(null)
         when {
             OsUtil.isWindows -> {
-                registerWindowsUriHandler(launcher?.let(::File), displayName, "metrolist-auth") { key, name, value ->
-                    Advapi32Util.registryCreateKey(WinReg.HKEY_CURRENT_USER, key)
-                    Advapi32Util.registrySetStringValue(WinReg.HKEY_CURRENT_USER, key, name, value)
-                }
+                // The metrolist-auth links belong to Metrolist; VibeBox does not take them over.
+                false
             }
 
             OsUtil.isMac -> {

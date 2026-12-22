@@ -22,10 +22,29 @@ import com.metrolist.shared.utils.evictArtworkCache
 import kotlinx.coroutines.Dispatchers
 import okio.Path.Companion.toPath
 import java.io.File
+import java.net.URI
 
 private const val MEMORY_CACHE_BYTES = 16L * 1024 * 1024
 private const val MAX_CONCURRENT_IMAGE_DECODES = 2
 private const val MAX_CONCURRENT_IMAGE_FETCHES = 4
+
+private val storedCoverName = Regex("([A-Za-z0-9_-]{11})-thumb\\.(?:jpg|png|webp|avif)")
+
+/**
+ * The history and the saved queue remember the cover file of a downloaded song. When the download is deleted the file is
+ * gone, so the cover comes from the network. Paths saved as file:/C:/... are rewritten, the loader loses their drive letter.
+ */
+internal fun storedCoverOrNetworkCopy(data: String): String {
+    if (!data.startsWith("file:")) return data
+    val file = runCatching { File(URI(data)) }.getOrNull() ?: return data
+    val songId = storedCoverName.matchEntire(file.name)?.groupValues?.get(1) ?: return data
+    return if (file.isFile) file.toPath().toUri().toString() else "https://i.ytimg.com/vi/$songId/hqdefault.jpg"
+}
+
+private val VideoCover = Regex("(ytimg\\.com/vi/[^/?#]+/)(hq|sd)default\\.jpg.*")
+
+/** These two sizes of a video cover have black bars drawn into the picture, the smaller one does not. */
+internal fun barFreeCover(url: String): String = VideoCover.replace(url, "$1mqdefault.jpg")
 
 object DesktopImageLoader {
     private var imageLoader: ImageLoader? = null
@@ -49,6 +68,8 @@ object DesktopImageLoader {
                 .components {
                     // Custom covers keep absolute paths; follow a moved portable directory.
                     add(Mapper<String, String> { data, _ -> PortableMode.rebase(data).takeIf { it != data } })
+                    add(Mapper<String, String> { data, _ -> storedCoverOrNetworkCopy(data).takeIf { it != data } })
+                    add(Mapper<String, String> { data, _ -> barFreeCover(data).takeIf { it != data } })
                     add(ArtworkSizingInterceptor { loader })
                     add(
                         OkHttpNetworkFetcherFactory(

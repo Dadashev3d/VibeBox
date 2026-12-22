@@ -2,6 +2,8 @@
 
 package com.metrolist.shared.ui.navigation
 
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.ShortNavigationBarItemDefaults
@@ -105,6 +107,9 @@ import com.metrolist.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+
+/** Color of the selected item in the expanded sidebar. Unspecified keeps the Material colors. */
+val LocalSidebarAccent = staticCompositionLocalOf { Color.Unspecified }
 
 class AdaptiveNavigationItem<T>(
     val key: T,
@@ -641,6 +646,17 @@ private fun <T> DesktopWideNavigationRail(
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
                                             },
+                                            colors =
+                                                LocalSidebarAccent.current.let { accent ->
+                                                    if (accent == Color.Unspecified) {
+                                                        NavigationDrawerItemDefaults.colors()
+                                                    } else {
+                                                        NavigationDrawerItemDefaults.colors(
+                                                            selectedIconColor = accent,
+                                                            selectedTextColor = accent,
+                                                        )
+                                                    }
+                                                },
                                             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
                                         )
                                     } else {

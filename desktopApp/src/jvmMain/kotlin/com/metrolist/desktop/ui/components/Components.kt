@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -107,6 +108,29 @@ internal fun UpdateArtworkTheme() {
             }.seedColor
         }
     }
+}
+
+/** The main color of a cover for the VibeBox blocks; a calm teal until it is known. */
+@Composable
+internal fun rememberArtworkTint(url: String): Color {
+    val context = LocalPlatformContext.current
+    val canonicalUrl = remember(url) { canonicalArtworkUrl(url) }
+    return produceState(Color(0xFF1F4247), canonicalUrl) {
+        if (canonicalUrl.isBlank()) return@produceState
+        try {
+            value =
+                withContext(Dispatchers.IO) {
+                    artworkThemeCacheMutex.withLock { artworkThemeCache[canonicalUrl] }
+                        ?: loadArtworkTheme(context, url).also { theme ->
+                            artworkThemeCacheMutex.withLock { artworkThemeCache[canonicalUrl] = theme }
+                        }
+                }.seedColor
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The cover did not load; keep the calm color.
+        }
+    }.value
 }
 
 @Composable

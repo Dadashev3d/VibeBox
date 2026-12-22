@@ -22,6 +22,8 @@ import io.sentry.protocol.SentryId
 
 internal fun desktopSentryRelease(version: String): String = "com.metrolist.desktop@$version"
 
+private val VIBEBOX_CRASH_REPORTS = System.getProperty("vibebox.crash.reports").toBoolean()
+
 object SentryManager {
     // Even Sentry.isEnabled() loads the SDK; keep opted-out sessions independent of it.
     @Volatile
@@ -42,8 +44,9 @@ object SentryManager {
         applyEnabled(enabled)
     }
 
+    // Crash reports would go to the Metrolist team, so VibeBox never turns them on.
     private fun applyEnabled(enabled: Boolean) {
-        if (!enabled || !isCrashReportingAvailable() || !isPackagedApplication()) {
+        if (!VIBEBOX_CRASH_REPORTS || !enabled || !isCrashReportingAvailable() || !isPackagedApplication()) {
             shutdown()
             return
         }

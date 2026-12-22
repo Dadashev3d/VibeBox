@@ -13,9 +13,7 @@ actual suspend fun clearWebCookies() {
     val (profileDirectories, allowedRoot) =
         when {
             osName.contains("win", ignoreCase = true) -> {
-                val localAppData = System.getenv("LOCALAPPDATA")?.takeIf(String::isNotBlank)
-                val baseDirectory = localAppData?.let(::File) ?: File(userHome, "AppData/Local")
-                val appDirectory = File(baseDirectory, "Metrolist")
+                val appDirectory = XdgUtils.windowsAppHome()
                 listOf(
                     File(appDirectory, "WebView2"),
                     File(appDirectory, "login-helper"),

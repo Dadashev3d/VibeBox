@@ -45,6 +45,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.generated.resources.Res as VibeBoxRes
+import com.metrolist.desktop.generated.resources.vibebox_logo
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
@@ -79,7 +81,6 @@ import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.generated.resources.edit_playlist_cover
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.http_status_code
-import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playlist_cover_update_failed
@@ -134,6 +135,8 @@ import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.utils.XdgUtils
+import java.io.File
+import java.util.IdentityHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -143,8 +146,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import java.io.File
-import java.util.IdentityHashMap
 
 @Composable
 fun PlaylistScreen(
@@ -764,7 +765,7 @@ fun PlaylistScreen(
                             )
                         } else {
                             Image(
-                                painterResource(Res.drawable.logo),
+                                painterResource(VibeBoxRes.drawable.vibebox_logo),
                                 contentDescription = null,
                                 modifier =
                                     Modifier.size(72.dp).clip(

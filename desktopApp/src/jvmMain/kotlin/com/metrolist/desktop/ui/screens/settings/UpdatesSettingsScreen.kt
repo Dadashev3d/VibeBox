@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,10 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
-import com.metrolist.desktop.update.DesktopUpdateManager
 import com.metrolist.desktop.update.GitHubDesktopRelease
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.account_downloading_update
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
@@ -42,7 +41,6 @@ import com.metrolist.shared.generated.resources.general
 import com.metrolist.shared.generated.resources.percent_symbol
 import com.metrolist.shared.generated.resources.settings_check_releases_summary
 import com.metrolist.shared.generated.resources.settings_release_overview
-import com.metrolist.shared.generated.resources.update_downloading_manager
 import com.metrolist.shared.generated.resources.updates_auto_check
 import com.metrolist.shared.generated.resources.updates_available_title
 import com.metrolist.shared.generated.resources.updates_changelog_preview
@@ -80,7 +78,6 @@ import java.util.Date
 fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
     val formatFileSize = rememberFileSizeFormatter()
     var expandedRelease by remember { mutableStateOf<GitHubDesktopRelease?>(null) }
-    val progress by DesktopUpdateManager.downloadProgress.collectAsState()
     val pending = UiState.availableUpdate
     val busy = UiState.isCheckingForUpdates || UiState.isDownloadingUpdate || UiState.updateManagerStarted
     val nightlyBuilds = followsNightlyUpdates(Settings.shared.updateChannel, BuildConfig.APP_VERSION)
@@ -133,16 +130,17 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                                         stringResource(
                                             when {
                                                 UiState.updateManagerStarted -> Res.string.updates_installing_title
-                                                UiState.isDownloadingUpdate -> Res.string.update_downloading_manager
+                                                UiState.isDownloadingUpdate -> Res.string.account_downloading_update
                                                 UiState.updateDownloadError != null -> Res.string.updates_retry
-                                                UiState.canInstallUpdate -> Res.string.updates_install
+                                                UiState.updateReadyKey == pending.updateKey -> Res.string.updates_install
                                                 else -> Res.string.action_download
                                             },
+                                            pending.version,
                                         ),
                                     )
                                 },
                                 description = UiState.updateDownloadError?.let { message -> { Text(message, color = colorScheme.error) } },
-                                enabled = !busy,
+                                enabled = !UiState.updateManagerStarted,
                                 onClick = AppState::installUpdate,
                             ),
                         )
@@ -151,7 +149,7 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
         )
         if (UiState.isCheckingForUpdates || UiState.isDownloadingUpdate) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val downloadProgress = progress
+                val downloadProgress = UiState.updateProgress
                 if (UiState.isDownloadingUpdate && downloadProgress != null) {
                     LinearWavyProgressIndicator(progress = { downloadProgress / 100f }, modifier = Modifier.fillMaxWidth())
                     Text(stringResource(Res.string.downloading_percent, downloadProgress, stringResource(Res.string.percent_symbol)))
@@ -244,8 +242,8 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                         details =
                             buildList {
                                 release.publishedAt?.let { add(stringResource(Res.string.updates_date) to it.substringBefore('T')) }
-                                if (UiState.canInstallUpdate && release == pending) {
-                                    release.installer?.let { add(stringResource(Res.string.updates_size) to formatFileSize(it.size)) }
+                                if (release == pending) {
+                                    release.windowsFile?.let { add(stringResource(Res.string.updates_size) to formatFileSize(it.size)) }
                                 }
                             },
                     )
@@ -258,11 +256,18 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                     shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.close)) }
             },
-            dismissButton = {
-                TextButton(onClick = {
-                    AppState.openUpdateRelease(release)
-                }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.action_download)) }
-            },
+            // Only the offered version can be installed, older ones are listed for reading.
+            dismissButton =
+                if (release == pending) {
+                    {
+                        TextButton(onClick = {
+                            expandedRelease = null
+                            AppState.installUpdate()
+                        }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.action_download)) }
+                    }
+                } else {
+                    null
+                },
         )
     }
 }

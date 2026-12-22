@@ -104,6 +104,8 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.ListItemTitle
+import com.metrolist.shared.ui.components.LocalSongDownloadControl
+import com.metrolist.shared.ui.components.SongDownloadButton
 import com.metrolist.shared.ui.components.animateCurrentSongColors
 import com.metrolist.shared.ui.components.animatedCurrentSongArtworkShape
 import com.metrolist.shared.ui.components.currentSongSemantics
@@ -170,7 +172,7 @@ fun SongMetadataRow(
             )
         }
         if (song.isExplicit) ExplicitBadge()
-        SongDownloadBadge(song.id, colorScheme)
+        if (LocalSongDownloadControl.current == null) SongDownloadBadge(song.id, colorScheme)
         Text(
             text =
                 buildString {
@@ -461,6 +463,8 @@ fun YTListItem(
                     )
                 }
             }
+
+            (item as? SongItem)?.let { SongDownloadButton(it, isDownloaded = false) }
 
             IconButton(
                 onClick = contextMenu::open,

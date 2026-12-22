@@ -1,6 +1,7 @@
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +65,7 @@ fun HistoryScreen() {
 
     HistoryContent(
         headerActions = { BuiltinPlaylistMenuButton(BuiltinPlaylist.HISTORY, GlobalContext.get().get<MusicDatabase>()) },
-        modifier = Modifier.cursorContextMenu(songMenu, openOnSecondaryClick = false),
+        modifier = Modifier.cursorContextMenu(songMenu, openOnSecondaryClick = false).padding(horizontal = 16.dp),
         entries = state.uiEntries,
         displayedEntries = state.displayedEntries,
         query = state.query,

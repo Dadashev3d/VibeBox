@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
@@ -369,6 +370,16 @@ val ExitFullscreenIcon: ImageVector =
             }
         }.build()
 
+/**
+ * Skiko resets the canvas background to a transparent color here, then repaints the whole window through Java2D on
+ * every resize (0.3-0.5 s per pass on a large screen). An opaque canvas background keeps that path off.
+ */
+private fun ComposeWindow.enableLayerTransparency() {
+    val layer = findSkiaLayer() ?: return
+    layer.transparency = true
+    layer.canvas.background = background
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FrameWindowScope.WindowsWindowFrame(
@@ -385,7 +396,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     ) -> Unit,
 ) {
     LaunchedEffect(window) {
-        window.findSkiaLayer()?.transparency = true
+        window.enableLayerTransparency()
     }
 
     val paddingInset = remember { MutableWindowInsets() }
@@ -971,7 +982,7 @@ fun FrameWindowScope.WindowsMiniPlayerWindowFrame(
     content: @Composable () -> Unit,
 ) {
     LaunchedEffect(window) {
-        window.findSkiaLayer()?.transparency = true
+        window.enableLayerTransparency()
     }
 
     val paddingInset = remember { MutableWindowInsets() }

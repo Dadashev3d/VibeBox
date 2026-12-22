@@ -160,7 +160,7 @@ internal actual fun defaultMultiplatformSettings(): MultiplatformSettings {
 
     if (!secretStore.recoveryPending && canReplaceSettingsFile(settingsFile) && canReplaceSettingsFile(secretsFile)) {
         migratePublicSecrets(publicProperties, secretStore, settingsFile)
-        migrateLegacyPreferences(publicProperties, secretStore, settingsFile)
+        migrateLegacyPreferences(publicProperties, settingsFile)
     }
 
     return DesktopFileSettings(
@@ -428,7 +428,7 @@ internal class DesktopFileSettings(
             secretStore = recovered
             runCatching {
                 migratePublicSecrets(publicProperties, recovered, settingsFile)
-                migrateLegacyPreferences(publicProperties, recovered, settingsFile)
+                migrateLegacyPreferences(publicProperties, settingsFile)
             }.onFailure { System.err.println("Failed to finish desktop credential migration: ${it.javaClass.simpleName}") }
             synchronized(this) {
                 secretValues.clear()
@@ -569,72 +569,15 @@ internal class DesktopFileSettings(
 
 private fun migrateLegacyPreferences(
     publicProperties: Properties,
-    secretStore: SecretStore,
     settingsFile: File,
 ) {
-    // Global preferences belong to the installed copy; a portable copy must not import or clear its credentials.
-    if (PortableMode.directory != null) return
-    val root = Preferences.userRoot()
-    val legacyNodes =
-        listOf(
-            root,
-            root.node("/com/metrolist/composeApp/state"),
-            root.node("/com/metrolist/desktop/state"),
-        )
-    val legacySecretAliases =
-        mapOf(
-            "innerTubeCookie" to listOf("innerTubeCookie", "COOKIES"),
-            "visitorData" to listOf("visitorData", "VISITOR_DATA"),
-            "dataSyncId" to listOf("dataSyncId", "DATASYNC_ID"),
-            "innerTubeAuthUser" to listOf("innerTubeAuthUser"),
-            "lastFmSession" to listOf("lastFmSession", "LASTFM_SESSION"),
-            "accountName" to listOf("accountName"),
-            "accountEmail" to listOf("accountEmail"),
-            "accountChannelHandle" to listOf("accountChannelHandle"),
-            "accountThumbnail" to listOf("accountThumbnail", "PFP_URL"),
-        )
-
-    if (!publicProperties.getProperty(LEGACY_SECRET_CLEANUP_V2).toBoolean()) {
-        var migratedSecret = false
-        for ((targetKey, aliases) in legacySecretAliases) {
-            if (!secretStore.hasKey(targetKey)) {
-                val value =
-                    legacyNodes.firstNotNullOfOrNull { node ->
-                        aliases.firstNotNullOfOrNull { alias -> runCatching { node.get(alias, null) }.getOrNull() }
-                    }
-                if (!value.isNullOrEmpty()) {
-                    secretStore.put(targetKey, value)
-                    migratedSecret = true
-                }
-            }
-        }
-        if (migratedSecret) secretStore.flush()
-
-        for (node in legacyNodes) {
-            for (alias in legacySecretAliases.values.flatten()) {
-                val _ = runCatching { node.remove(alias) }
-            }
-            run { node.flush() }
-        }
-        publicProperties.setProperty(LEGACY_SECRET_CLEANUP_V2, true.toString())
-    }
-
-    if (!publicProperties.getProperty(LEGACY_PREFERENCES_MIGRATED).toBoolean()) {
-        val publicKeys = listOf("themeMode", "appLayout", "enableSystemWindowFrame", "enableHapticFeedback")
-        for (key in publicKeys) {
-            if (publicProperties.containsKey(key)) continue
-            val value = legacyNodes.firstNotNullOfOrNull { node -> runCatching { node.get(key, null) }.getOrNull() }
-            if (!value.isNullOrEmpty()) publicProperties.setProperty(key, value)
-        }
-        publicProperties.setProperty(LEGACY_PREFERENCES_MIGRATED, true.toString())
-    }
-
-    if (!publicProperties.getProperty(AUTO_CACHE_DEFAULT_MIGRATION).toBoolean()) {
-        publicProperties.setProperty("songCacheEnabled", true.toString())
-        publicProperties.setProperty(AUTO_CACHE_DEFAULT_MIGRATION, true.toString())
-    }
-
-    atomicStore(settingsFile, publicProperties, "Metrolist desktop settings", deferAccessDenied = true)
+    // VibeBox never had the old Java preferences; those belong to Metrolist and must stay untouched.
+    if (PortableMode.directory != null || publicProperties.getProperty(AUTO_CACHE_DEFAULT_MIGRATION).toBoolean()) return
+    publicProperties.setProperty(LEGACY_SECRET_CLEANUP_V2, true.toString())
+    publicProperties.setProperty(LEGACY_PREFERENCES_MIGRATED, true.toString())
+    publicProperties.setProperty("songCacheEnabled", true.toString())
+    publicProperties.setProperty(AUTO_CACHE_DEFAULT_MIGRATION, true.toString())
+    atomicStore(settingsFile, publicProperties, "VibeBox desktop settings", deferAccessDenied = true)
 }
 
 internal interface SecretStore {

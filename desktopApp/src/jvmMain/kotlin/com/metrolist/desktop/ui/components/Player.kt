@@ -77,9 +77,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -99,6 +102,11 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.ui.vibe.VibeIconButton
+import com.metrolist.desktop.ui.vibe.VibeLikeButton
+import com.metrolist.desktop.ui.vibe.VibeShareButton
+import com.metrolist.desktop.ui.vibe.VibeTransport
+import com.metrolist.desktop.ui.vibe.asBackdrop
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
@@ -141,14 +149,14 @@ import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.formatDuration
+import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
-import kotlin.math.abs
-import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.shared.ui.components.SleepTimerDialog as SharedSleepTimerDialog
 
 @Composable
@@ -409,7 +417,10 @@ fun LiveProgressBar(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StandardPlayerProgress(colorScheme: ColorScheme) {
+private fun StandardPlayerProgress(
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp),
+) {
     if (UiState.videoFullscreenObscuresPlayer) return
     val playerBufferedPosition = PlayerState.playbackBufferedPosition.collectAsSecondsState()
     val playerDuration by PlayerState.playbackDuration.collectAsState()
@@ -450,7 +461,7 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
     val canSeek = !isListenTogetherGuest && !isLive
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 2.dp),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -537,6 +548,8 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
     }
 }
 
+private val FloatingPlayerHeight = 92.dp
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StandardBottomPlayer(
@@ -562,15 +575,41 @@ fun StandardBottomPlayer(
     val windowWidth = LocalWindowInfo.current.containerSize.width
     val width = with(LocalDensity.current) { windowWidth.toDp() }
 
+    // The floating panel does not fit a compact window and replaces only the default control styles.
+    val floating = width >= 600.dp && !PlayerState.swapPlayerControls && Settings.shared.playerType != PlayerType.VINTAGE
+    val panelColor by animateColorAsState(
+        if (floating) {
+            val tint = rememberArtworkTint(PlayerState.currentArtworkUrl.orEmpty())
+            if (colorScheme.surface.luminance() < 0.5f) {
+                lerp(colorScheme.surfaceContainer, tint.asBackdrop(), 0.5f)
+            } else {
+                lerp(colorScheme.surfaceContainerLowest, tint, 0.12f)
+            }
+        } else {
+            colorScheme.surfaceDim
+        },
+        tween(600),
+    )
+
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .cursorContextMenu(playerMenu)
-                .background(colorScheme.surfaceContainer),
+                .background(colorScheme.surfaceDim)
+                .then(
+                    if (floating) {
+                        Modifier
+                            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .drawBehind { drawRect(panelColor) }
+                    } else {
+                        Modifier
+                    },
+                ),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            StandardPlayerProgress(colorScheme)
+            if (!floating) StandardPlayerProgress(colorScheme)
             if (PlayerState.isReconnecting) {
                 Text(
                     stringResource(Res.string.playback_reconnecting),
@@ -806,7 +845,11 @@ fun StandardBottomPlayer(
                 val sectionGap = if (isWide) 16.dp else 8.dp
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = horizontalPadding),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(if (floating) FloatingPlayerHeight else BottomPlayerHeight)
+                            .padding(horizontal = if (floating) 14.dp else horizontalPadding),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val songInfoSection: @Composable (Modifier, Boolean) -> Unit = { sectionModifier, isCentered ->
@@ -824,8 +867,8 @@ fun StandardBottomPlayer(
                             Box(
                                 modifier =
                                     Modifier
-                                        .songThumbSize(PlayerState.currentTrack, 48.dp)
-                                        .clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp)))
+                                        .songThumbSize(PlayerState.currentTrack, if (floating) 58.dp else 48.dp)
+                                        .clip(RoundedCornerShape(if (floating) 12.dp else uiEnhanced(4.dp, 8.dp)))
                                         .hoverable(standardCoverInteractionSource)
                                         .clickable(
                                             indication = null,
@@ -857,7 +900,7 @@ fun StandardBottomPlayer(
                                     )
                                 }
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(if (floating) 14.dp else 8.dp))
 
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 val trackMarquee =
@@ -918,28 +961,50 @@ fun StandardBottomPlayer(
                                 }
                             }
 
-                            if (isWide) {
-                                Spacer(Modifier.width(12.dp))
+                            if (isWide || floating) {
+                                Spacer(Modifier.width(if (floating) 6.dp else 12.dp))
 
                                 Box {
-                                    PlayerLikeShareButtons(
-                                        isLiked = isLiked,
-                                        onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
-                                        onShareClick = {
-                                            PlayerState.currentTrack?.let { track ->
-                                                AppState.shareLink(ShareUrls.song(track.id), track.title)
+                                    if (floating) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            VibeLikeButton(
+                                                PlayerState.currentTrack?.id,
+                                                isLiked,
+                                                { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
+                                            )
+                                            // In a narrower window the song title needs this room; the menu can share too.
+                                            if (isLargeOrExtraLarge) VibeShareButton()
+                                            if (isWide) {
+                                                VibeIconButton(
+                                                    MetrolistIcons.Default.MoreVert,
+                                                    stringResource(Res.string.more),
+                                                    playerMenu::openAnchored,
+                                                    Modifier.navigationPopupSource(),
+                                                    size = 36.dp,
+                                                    iconSize = 20.dp,
+                                                )
                                             }
-                                        },
-                                        onAltShareClick = { onCopied ->
-                                            PlayerState.currentTrack?.let { track ->
-                                                AppState.shareLink(ShareUrls.song(track.id), track.title, onCopied)
-                                            }
-                                        },
-                                        onMoreClick = { playerMenu.openAnchored() },
-                                        isMoreActive = playerMenu.expanded,
-                                        groupHeight = 36.dp,
-                                        iconSize = 18.dp,
-                                    )
+                                        }
+                                    } else {
+                                        PlayerLikeShareButtons(
+                                            isLiked = isLiked,
+                                            onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
+                                            onShareClick = {
+                                                PlayerState.currentTrack?.let { track ->
+                                                    AppState.shareLink(ShareUrls.song(track.id), track.title)
+                                                }
+                                            },
+                                            onAltShareClick = { onCopied ->
+                                                PlayerState.currentTrack?.let { track ->
+                                                    AppState.shareLink(ShareUrls.song(track.id), track.title, onCopied)
+                                                }
+                                            },
+                                            onMoreClick = { playerMenu.openAnchored() },
+                                            isMoreActive = playerMenu.expanded,
+                                            groupHeight = 36.dp,
+                                            iconSize = 18.dp,
+                                        )
+                                    }
 
                                     PlayerMenuPanel(
                                         expanded = playerMenu.expanded,
@@ -994,16 +1059,26 @@ fun StandardBottomPlayer(
                     } else {
                         songInfoSection(Modifier.weight(1f), false)
                         Spacer(Modifier.width(sectionGap))
-                        StandardBottomPlayerControls(
-                            isListenTogetherGuest = isListenTogetherGuest,
-                            swapControls = false,
-                            isCompact = isCompact,
-                            isMedium = isMedium,
-                            isWide = isWide,
-                            controlsButtonHeight = controlsButtonHeight,
-                            colorScheme = colorScheme,
-                            modifier = Modifier,
-                        )
+                        if (floating) {
+                            Column(
+                                Modifier.weight(if (isLargeOrExtraLarge) 1.25f else 1f).widthIn(max = 680.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                if (!isListenTogetherGuest) VibeTransport(enabled = PlayerState.currentTrack != null)
+                                StandardPlayerProgress(colorScheme, Modifier.height(24.dp))
+                            }
+                        } else {
+                            StandardBottomPlayerControls(
+                                isListenTogetherGuest = isListenTogetherGuest,
+                                swapControls = false,
+                                isCompact = isCompact,
+                                isMedium = isMedium,
+                                isWide = isWide,
+                                controlsButtonHeight = controlsButtonHeight,
+                                colorScheme = colorScheme,
+                                modifier = Modifier,
+                            )
+                        }
                         Spacer(Modifier.width(sectionGap))
                     }
 
@@ -1027,9 +1102,9 @@ fun StandardBottomPlayer(
                             showMiniplayer = PlayerState.showMiniplayer,
                             onFullscreenClick = toggleWindowFullscreen,
                             isFullscreen = PlayerState.isFullscreen,
-                            onShuffleClick = if (!isListenTogetherGuest) ({ PlayerState.toggleShuffle() }) else null,
+                            onShuffleClick = if (!isListenTogetherGuest && !floating) ({ PlayerState.toggleShuffle() }) else null,
                             isShuffled = PlayerState.shuffleEnabled,
-                            onRepeatClick = if (!isListenTogetherGuest) ({ PlayerState.cycleRepeatMode() }) else null,
+                            onRepeatClick = if (!isListenTogetherGuest && !floating) ({ PlayerState.cycleRepeatMode() }) else null,
                             repeatMode = PlayerState.repeatMode,
                             onVideoClick =
                                 if (shouldShowVideoButton()) {

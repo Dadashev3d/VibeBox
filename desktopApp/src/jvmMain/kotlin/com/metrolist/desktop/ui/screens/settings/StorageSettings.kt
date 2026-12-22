@@ -336,7 +336,7 @@ fun StorageSettingsScreen(
                         if (!busy) {
                             confirmation =
                                 StorageConfirmation(clearDownloads, clearDownloadsMessage) {
-                                    withContext(Dispatchers.IO) { DownloadManager.clearAllDownloads() }
+                                    DownloadManager.clearAllDownloadsAndAwait()
                                 }
                         }
                     },

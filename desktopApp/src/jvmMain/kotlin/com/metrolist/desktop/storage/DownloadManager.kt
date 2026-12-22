@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.storage
 
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.db.MusicDatabase
@@ -149,8 +150,10 @@ data class DownloadedFile(
     fun toSongItem(): SongItem {
         val localThumb =
             thumbnailFilePath?.takeIf { DownloadManager.safePersistedFile(it)?.isFile == true }?.let {
+                // Path gives file:///C:/..., File gives file:/C:/... and the image loader loses the drive letter.
                 File(it)
-                    .toURI()
+                    .toPath()
+                    .toUri()
                     .toString()
             }
         return SongItem(
@@ -732,6 +735,7 @@ object DownloadManager {
         songId: String,
         song: SongItem?,
     ): PlaybackResource? {
+        if (songId in idsLeavingDisk) return null
         val path = getLocalAudioPath(songId) ?: return null
         return getDownloadMetadata(songId)?.toPlaybackResource(storedAudioReportingSong(song, database))?.copy(url = path)
     }
@@ -1180,7 +1184,50 @@ object DownloadManager {
     internal suspend fun deleteDownloadsAndAwait(songIds: Collection<String>) {
         val ids = songIds.filter(::isValidSongId).toSet()
         if (ids.isEmpty()) return
-        withContext(Dispatchers.IO) { deleteStoredDownloads(ids) }
+        try {
+            withContext(Dispatchers.IO) { deleteStoredDownloads(ids) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: IllegalStateException) {
+            deleteHeldDownloads(ids)
+        }
+    }
+
+    /** Songs being deleted while the player still holds their file. They must not be opened from the disk again. */
+    private val idsLeavingDisk = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Windows does not delete a file that is playing: the player first moves over to the network copy. */
+    private suspend fun deleteHeldDownloads(ids: Set<String>) {
+        val held = _downloadedFiles.value.map { it.songId }.filterTo(mutableSetOf()) { it in ids }
+        if (held.isEmpty()) return
+        idsLeavingDisk.addAll(held)
+        try {
+            withContext(Dispatchers.Main) { PlayerState.releaseDownloadedFiles(held) }
+            repeat(HELD_FILE_ATTEMPTS) { attempt ->
+                delay(HELD_FILE_DELAY_MS)
+                try {
+                    withContext(Dispatchers.IO) { deleteStoredDownloads(held) }
+                    return
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: IllegalStateException) {
+                    if (attempt == HELD_FILE_ATTEMPTS - 1) throw error
+                }
+            }
+        } finally {
+            idsLeavingDisk.removeAll(held)
+        }
+    }
+
+    private const val HELD_FILE_ATTEMPTS = 30
+    private const val HELD_FILE_DELAY_MS = 400L
+
+    /** Deletes the files of songs the user threw away, and keeps tracked playlists from downloading them again. */
+    internal suspend fun throwAway(songIds: Collection<String>) {
+        deleteDownloadsAndAwait(songIds)
+        synchronized(metadataLock) {
+            if (stoppedDownloadIds.addAll(songIds)) saveStoppedDownloadIds()
+        }
     }
 
     private fun deleteStoredDownloads(ids: Set<String>) {
@@ -1238,7 +1285,17 @@ object DownloadManager {
         }
     }
 
-    fun clearAllDownloads() {
+    suspend fun clearAllDownloadsAndAwait() {
+        try {
+            withContext(Dispatchers.IO) { clearAllDownloads() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: IllegalStateException) {
+            deleteHeldDownloads(_downloadedFiles.value.map { it.songId }.toSet())
+        }
+    }
+
+    private fun clearAllDownloads() {
         synchronized(metadataLock) {
             downloadRequestGeneration++
             val ids = _downloadStates.value.keys + _downloadedFiles.value.map { it.songId } + activeJobs.keys + enrichmentJobs.keys

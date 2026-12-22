@@ -55,8 +55,16 @@ object UiState {
     var createPlaylistRequested by mutableStateOf(false)
     var updateReleases by mutableStateOf<List<GitHubDesktopRelease>>(emptyList())
     var availableUpdate by mutableStateOf<GitHubDesktopRelease?>(null)
-    var canInstallUpdate by mutableStateOf(false)
+
+    /** The new version the user is being told about right now. */
+    var updateNotice by mutableStateOf<GitHubDesktopRelease?>(null)
     var isDownloadingUpdate by mutableStateOf(false)
+
+    /** Percent of the download, or null while the files are being unpacked. */
+    var updateProgress by mutableStateOf<Int?>(null)
+
+    /** The update that is downloaded, checked and waits for the restart. */
+    var updateReadyKey by mutableStateOf<String?>(null)
     var updateDownloadError by mutableStateOf<String?>(null)
     var updateManagerStarted by mutableStateOf(false)
 

@@ -7,13 +7,7 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
 
-internal fun windowsWebViewDataDirectory(
-    localAppData: String?,
-    userHome: String,
-): File {
-    val baseDirectory = localAppData?.takeIf(String::isNotBlank)?.let(::File) ?: File(userHome, "AppData/Local")
-    return File(baseDirectory, "Metrolist/WebView2")
-}
+internal fun windowsWebViewDataDirectory(userHome: String): File = File(userHome, ".vibebox/WebView2")
 
 internal fun desktopWebViewDataDirectory(
     osName: String,
@@ -23,7 +17,7 @@ internal fun desktopWebViewDataDirectory(
 ): File =
     when {
         osName.contains("win", ignoreCase = true) -> {
-            windowsWebViewDataDirectory(localAppData, userHome)
+            windowsWebViewDataDirectory(userHome)
         }
 
         osName.contains("mac", ignoreCase = true) -> {
@@ -44,7 +38,7 @@ private fun webViewDataRoot(
 ): File =
     when {
         osName.contains("win", ignoreCase = true) -> {
-            localAppData?.takeIf(String::isNotBlank)?.let(::File) ?: File(userHome, "AppData/Local")
+            File(userHome, ".vibebox")
         }
 
         osName.contains("mac", ignoreCase = true) -> {
@@ -84,7 +78,7 @@ internal fun prepareAppOwnedDirectory(
         }
     }
     check(Files.isWritable(directoryPath)) {
-        "Metrolist cannot create a writable WebView data directory at ${directory.absolutePath}"
+        "VibeBox cannot create a writable WebView data directory at ${directory.absolutePath}"
     }
 }
 

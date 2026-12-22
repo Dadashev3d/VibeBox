@@ -180,40 +180,10 @@ object DesktopCrashRecovery {
                     exitProcess(0)
                 }
                 action(Res.string.crash_close) { exitProcess(0) }
-                val update = action(Res.string.crash_updates_checking) {}
-                update.isEnabled = false
                 frame.add(actions, BorderLayout.SOUTH)
                 frame.setSize(900, 650)
                 frame.setLocationRelativeTo(null)
                 frame.isVisible = true
-                Thread({
-                    val result = runBlocking { DesktopUpdateManager.checkForRecovery() }
-                    EventQueue.invokeLater {
-                        val release = result.getOrNull()
-                        update.text =
-                            when {
-                                result.isFailure -> label(Res.string.crash_updates_error)
-                                release == null -> label(Res.string.crash_updates_no_updates)
-                                else -> "${label(Res.string.crash_updates_action)} ·\u00a0${release.version}"
-                            }
-                        update.isEnabled = release != null
-                        if (release != null) {
-                            update.addActionListener {
-                                update.isEnabled = false
-                                Thread({
-                                    val installed =
-                                        release.inApp &&
-                                            runBlocking {
-                                                DesktopUpdateManager.downloadAndLaunch(release.tag, release.installerDigest).isSuccess
-                                            }
-                                    if (installed) exitProcess(0)
-                                    openUrl(release.url)
-                                    EventQueue.invokeLater { update.isEnabled = true }
-                                }, "CrashUpdate").start()
-                            }
-                        }
-                    }
-                }, "CrashUpdateCheck").start()
             }
         }.onFailure {
             System.err.println(report)
