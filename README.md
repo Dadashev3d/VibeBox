@@ -16,14 +16,14 @@ On Windows, run `VibeBox-Setup.exe`; no administrator rights are needed. `VibeBo
 
 VibeBox is a modified version of [Metrolist](https://github.com/MetrolistGroup/Metrolist) 14.2.0 by MetrolistGroup and contributors, commit `837bf3e981fe672fa0f6a0a839017936b5235d6e`. VibeBox is not made, endorsed or supported by MetrolistGroup: please do not report VibeBox problems to them.
 
-Changes made to the original, 19 to 22 December 2026:
+Changes made to the original, 19 to 23 December 2026:
 
 - new name, icon, application ID, fonts and colours;
 - redesigned sign-in, home, player, mini player, search, library, playlist, album, account and offline screens;
 - downloads: automatic download of liked songs, Wi-Fi only mode, offline screen;
 - languages reduced to Russian and English, language choice on the first screen;
 - crash log upload and the Sentry reports are not part of the VibeBox build;
-- Windows version: new name, icon, menu, home screen and player bar, in-app updates from this repository;
+- Windows version: new name, icon, menu, home screen and player bar, in-app updates from this repository with their own update window (animated sound wave);
 - installer for Windows (`packaging/windows`);
 - updates come from this repository; nightly, root and Shizuku update options removed;
 - about page rewritten, the original name and logo are no longer shown in the app screens, alternate launcher icons are not offered.
