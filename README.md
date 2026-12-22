@@ -6,11 +6,11 @@ A music player for Android and Windows: YouTube music without ads, offline downl
 
 ## Скачать / Download
 
-[Последняя версия / Latest release](https://github.com/Dadashev3d/VibeBox/releases/latest), файл `VibeBox.apk` для телефона или `VibeBox-Windows.zip` для компьютера (Windows 10 и 11, 64 бита). Установленное приложение само находит новые версии на этой странице и сверяет контрольную сумму, на телефоне ещё и подпись.
+[Последняя версия / Latest release](https://github.com/Dadashev3d/VibeBox/releases/latest), файл `VibeBox.apk` для телефона или `VibeBox-Setup.exe` для компьютера (Windows 10 и 11, 64 бита). Установленное приложение само находит новые версии на этой странице и сверяет контрольную сумму, на телефоне ещё и подпись.
 
-На компьютере: распакуйте архив в любую папку и запустите `VibeBox.exe`. Первый запуск занимает до полуминуты. Программа не подписана, поэтому Windows может спросить, запускать ли её.
+На компьютере: запустите `VibeBox-Setup.exe`, права администратора не нужны. Файл `VibeBox-Windows.zip` нужен программе, чтобы обновлять себя, ещё его можно распаковать в любую папку и запускать без установки. Первый запуск занимает до полуминуты. Программа не подписана, поэтому Windows может спросить, запускать ли её.
 
-On Windows, unpack `VibeBox-Windows.zip` anywhere and run `VibeBox.exe`. The first start takes up to half a minute. The program is not code signed.
+On Windows, run `VibeBox-Setup.exe`; no administrator rights are needed. `VibeBox-Windows.zip` is what the program updates itself from, and it also works without installation: unpack it anywhere and run `VibeBox.exe`. The first start takes up to half a minute. The program is not code signed.
 
 ## Основано на Metrolist / Based on Metrolist
 
@@ -24,7 +24,8 @@ Changes made to the original, 19 to 22 December 2026:
 - languages reduced to Russian and English, language choice on the first screen;
 - crash log upload and the Sentry reports are not part of the VibeBox build;
 - Windows version: new name, icon, menu, home screen and player bar, in-app updates from this repository;
-- updates come from this repository; nightly, root and Shizuku update options removed.
+- installer for Windows (`packaging/windows`);
+- updates come from this repository; nightly, root and Shizuku update options removed;
 - about page rewritten, the original name and logo are no longer shown in the app screens, alternate launcher icons are not offered.
 
 Not affiliated with Google or YouTube. Using an unofficial client may violate the YouTube Terms of Service; you use it at your own risk.
@@ -38,7 +39,7 @@ JDK 25 and the Android SDK are required.
 ./gradlew :desktopApp:assembleWindowsRelease
 ```
 
-The APK is unsigned; sign it with your own key. The Windows ZIP is written to `dist` and has to be built on Windows. The iOS code from Metrolist is kept unchanged except for shared files and is not built for VibeBox.
+The APK is unsigned; sign it with your own key. The Windows ZIP is written to `dist` and has to be built on Windows. The installer is made from the unpacked ZIP with Inno Setup 6, see `packaging/windows/VibeBox.iss`. The iOS code from Metrolist is kept unchanged except for shared files and is not built for VibeBox.
 
 ## Лицензия / License
 
