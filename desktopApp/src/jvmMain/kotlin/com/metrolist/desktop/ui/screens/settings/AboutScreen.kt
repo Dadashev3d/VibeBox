@@ -9,11 +9,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.generated.resources.Res as VibeBoxRes
-import com.metrolist.desktop.generated.resources.vibebox_logo
-import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.vibebox_logo
 import com.metrolist.shared.ui.screens.AboutScreen
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -24,11 +22,10 @@ fun DesktopAboutScreen(
     onDevtoolsUnlocked: () -> Unit = {},
 ) {
     AboutScreen(
-        logo = painterResource(VibeBoxRes.drawable.vibebox_logo),
+        logo = painterResource(Res.drawable.vibebox_logo),
         appName = stringResource(Res.string.app_name),
         colorScheme = colorScheme,
         contentPadding = PaddingValues(32.dp),
         onDevtoolsUnlocked = onDevtoolsUnlocked,
-        onPlayFavoriteSong = PlayerState::playFromId,
     )
 }

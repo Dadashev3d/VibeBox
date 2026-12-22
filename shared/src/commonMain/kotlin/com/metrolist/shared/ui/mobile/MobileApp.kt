@@ -155,7 +155,6 @@ import com.metrolist.shared.generated.resources.library
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.loading
-import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
 import com.metrolist.shared.generated.resources.offline_mode
@@ -174,6 +173,7 @@ import com.metrolist.shared.generated.resources.settings_storage_summary
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.subscribed_to_artist
+import com.metrolist.shared.generated.resources.vibebox_logo
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.listentogether.ListenTogetherManager
@@ -263,7 +263,6 @@ import com.metrolist.shared.ui.player.collectWhilePlayerActive
 import com.metrolist.shared.ui.screens.AboutScreen
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.SearchScreen
-import com.metrolist.shared.ui.screens.SupportPrompt
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.screens.pageKey
 import com.metrolist.shared.ui.screens.searchPlaylistPlayer
@@ -1726,7 +1725,7 @@ fun MobileApp(
 
                             MobileRoute.About -> {
                                 AboutScreen(
-                                    logo = painterResource(Res.drawable.logo),
+                                    logo = painterResource(Res.drawable.vibebox_logo),
                                     appName = stringResource(Res.string.app_name),
                                     onNavigateBack = ::back,
                                     bottomInset = padding.calculateBottomPadding(),
@@ -1734,7 +1733,6 @@ fun MobileApp(
                                         Settings.shared.devtoolsUnlocked = true
                                         appRevision++
                                     },
-                                    onPlayFavoriteSong = ::playVideo,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -2069,8 +2067,6 @@ fun MobileApp(
                     },
                 )
             }
-
-            SupportPrompt()
 
             PopupVisibility(visible = showContinuePlaybackPrompt) {
                 AlertDialog(

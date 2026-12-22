@@ -117,7 +117,7 @@
 <string name="equalizer_create_custom">Create custom EQ</string>
 <string name="metroeq_preset_bass">Bass boost</string>
 <string name="metroeq_presets">Presets</string>
-<string name="equalizer_usage_warning">The Metrolist team assumes no responsibility for your use of MetroEQ.</string>
+<string name="equalizer_usage_warning">Use MetroEQ at your own risk.</string>
 <string name="library_grid_columns">Library grid columns</string>
     <string name="verified_artists">Verified artists</string>
     <string name="onboarding_welcome_privacy_description">Set up your privacy preferences before your first listen.</string>
@@ -267,7 +267,7 @@
 
     <string name="settings_appearance_overview">Theme, fonts and player appearance</string>
     <string name="settings_android_auto_overview">Driving playlists and quick-add destination</string>
-    <string name="settings_about_overview">Contributors, community links and licenses</string>
+    <string name="settings_about_overview">Creator, version and license</string>
     <string name="settings_supported_links_overview">Choose which YouTube links open in VibeBox</string>
     <string name="settings_equalizer_overview">Sound presets, frequency bands and profiles</string>
     <string name="settings_fonts_overview">Font selection and font imports</string>

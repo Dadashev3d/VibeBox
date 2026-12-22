@@ -25,6 +25,7 @@ Changes made to the original, 19 to 22 December 2026:
 - crash log upload and the Sentry reports are not part of the VibeBox build;
 - Windows version: new name, icon, menu, home screen and player bar, in-app updates from this repository;
 - updates come from this repository; nightly, root and Shizuku update options removed.
+- about page rewritten, the original name and logo are no longer shown in the app screens, alternate launcher icons are not offered.
 
 Not affiliated with Google or YouTube. Using an unofficial client may violate the YouTube Terms of Service; you use it at your own risk.
 

@@ -155,7 +155,10 @@ enum class AppIcon(
     ;
 
     companion object {
-        fun fromPreference(value: String): AppIcon = entries.firstOrNull { it.name == value } ?: ORIGINAL
+        // The alternate icons are other artists' work drawn for Metrolist, so VibeBox offers only its own.
+        val available: List<AppIcon> = listOf(ORIGINAL)
+
+        fun fromPreference(value: String): AppIcon = available.firstOrNull { it.name == value } ?: ORIGINAL
     }
 }
 

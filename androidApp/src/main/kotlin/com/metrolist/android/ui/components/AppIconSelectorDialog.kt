@@ -87,7 +87,7 @@ internal fun getRegionFilteredAppIcons(context: Context): List<AppIcon> {
             AppLocale.systemLocale(context).country,
         )
 
-    return AppIcon.entries.filterNot {
+    return AppIcon.available.filterNot {
         restricted && (it == AppIcon.PRIDE_SPECIAL || it == AppIcon.PRIDE_SPECTRUM)
     }
 }

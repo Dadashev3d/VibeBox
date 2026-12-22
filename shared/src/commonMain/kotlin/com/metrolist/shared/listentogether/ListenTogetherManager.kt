@@ -2748,7 +2748,7 @@ class ListenTogetherManager(
 
     private fun buildServers(): List<ListenTogetherServer> {
         val metadata = customServerMetadata()
-        return listOf(ListenTogetherServer("The Meowery", DEFAULT_SERVER_URL, Res.string.listen_together_location_poland, "Nyx")) +
+        return listOf(ListenTogetherServer(null, DEFAULT_SERVER_URL, Res.string.listen_together_location_poland, null)) +
             parseSet(Settings.shared.listenTogetherCustomServers)
                 .filter(::isAllowedListenTogetherServerUrl)
                 .filterNot { it == DEFAULT_SERVER_URL }

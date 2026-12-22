@@ -255,7 +255,6 @@
     <string name="about">Информация</string>
     <string name="credits_android_lead">Ведущий Android-разработчик</string>
     <string name="credits_desktop_lead">Ведущий десктоп-разработчик</string>
-    <string name="credits_creator">Создатель Metrolist</string>
     <string name="credits_android_developer">Android-разработчик</string>
     <string name="credits_desktop_developer">Десктоп-разработчик</string>
     <string name="credits_macos_developer">macOS-разработчик</string>
@@ -267,7 +266,6 @@
     <string name="open_github_profile">Открыть профиль на GitHub</string>
     <string name="sponsor_developer">Спонсировать разработчика</string>
     <string name="credits_license_name">Лицензия</string>
-    <string name="credits_license_desc">Metrolist распространяется под лицензией GPL-3.0</string>
     <string name="devmode_already_active" translatable="true">Режим разработчика уже активен</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Слушает в VibeBox</string>
@@ -311,7 +309,7 @@
     <string name="settings_open_supported_links_title">Открывать поддерживаемые ссылки</string>
     <string name="settings_updates_title">Обновления</string>
     <string name="settings_updates_available_description">Доступно новое обновление VibeBox</string>
-    <string name="settings_about_title">О приложении VibeBox</string>
+    <string name="settings_about_title">О приложении</string>
     <string name="settings_search_placeholder">Поиск настроек</string>
     <string name="settings_search_no_results">Настройки не найдены</string>
     <string name="settings_search_no_results_desc">Нет совпадений для %1$s</string>
@@ -2037,7 +2035,7 @@
     <string name="lastfm_service_error">Вход в Last.fm недоступен. Повторите попытку позже.</string>
     <string name="settings_appearance_overview">Тема, шрифты и оформление плеера</string>
     <string name="settings_android_auto_overview">Плейлисты в автомобиле и список для быстрого добавления</string>
-    <string name="settings_about_overview">Участники проекта, ссылки сообщества и лицензии</string>
+    <string name="settings_about_overview">Создатель, версия и лицензия</string>
     <string name="settings_supported_links_overview">Выберите, какие ссылки YouTube открывать в VibeBox</string>
     <string name="settings_equalizer_overview">Звуковые пресеты, полосы частот и профили</string>
     <string name="settings_fonts_overview">Выбор и импорт шрифтов</string>
@@ -2447,7 +2445,7 @@
     <string name="playback_event_log_raw_description">Постоянная диагностика воспроизведения. При сбое воспроизведения скопируйте или экспортируйте этот необработанный журнал.</string>
     <string name="playback_event_log_raw_empty">События воспроизведения пока не зарегистрированы. Воспроизведите трек, чтобы собрать диагностические данные.</string>
     <string name="audio_boost">Предусилитель</string>
-    <string name="equalizer_usage_warning">Команда Metrolist не несёт ответственности за использование MetroEQ.</string>
+    <string name="equalizer_usage_warning">Используйте MetroEQ на свой страх и риск.</string>
     <string name="playlist_cover_updated">Обновлена обложка плейлиста</string>
     <string name="playlist_cover_removed">Удалена пользовательская обложка</string>
     <string name="login">Войти</string>
@@ -2672,7 +2670,6 @@
     <string name="updates_nightly_builds">Ночные сборки</string>
     <string name="add_to_library">Добавить в библиотеку</string>
     <string name="support_prompt_title">Нравится приложение?</string>
-    <string name="support_prompt_message">Помогите развитию Metrolist, поддержав его разработчиков. Нажмите на любого из них, чтобы открыть страницу поддержки.</string>
     <string name="support_prompt_never_show">Больше не показывать</string>
     <string name="updates_force_install">Всё равно установить</string>
     <string name="lastfm_session_expired_title">Сеанс Last.fm истёк</string>
@@ -2704,8 +2701,8 @@
     <string name="lyrics_share_square_image">Квадратное изображение</string>
     <string name="lyrics_share_story_image">Изображение для истории</string>
     <string name="auto_download_saved_collections">Автоскачивание сохранённых альбомов и плейлистов</string>
-    <string name="classic_recommendations_desc">Формировать «Рекомендуем» на основе собственной истории прослушивания и воспроизводить персональную очередь «Далее» от YouTube по порядку, как в Metrolist 13</string>
-    <string name="classic_recommendations_desc_desktop">Воспроизводить персональную очередь «Далее» от YouTube по порядку, как в Metrolist 13</string>
+    <string name="classic_recommendations_desc">Формировать «Рекомендуем» на основе собственной истории прослушивания и воспроизводить персональную очередь «Далее» от YouTube по порядку</string>
+    <string name="classic_recommendations_desc_desktop">Воспроизводить персональную очередь «Далее» от YouTube по порядку</string>
     <string name="clearing_search_history">Очистка истории поиска…</string>
     <string name="widget_expressive_player">Плеер Expressive</string>
     <string name="widget_expressive_description">Обложка в форме капсулы и кнопки с волнистым краем</string>

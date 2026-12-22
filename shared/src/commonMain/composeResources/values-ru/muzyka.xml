@@ -92,4 +92,8 @@
     <string name="crash_screenshot_title">Поделитесь отчётом</string>
     <string name="crash_screenshot_description">На снимке экрана не видно всего текста ошибки. Лучше отправьте сам отчёт.</string>
     <string name="crash_screenshot_hint">Если ошибка повторяется, покажите отчёт ниже тому, кто чинит приложение.</string>
+    <string name="muzyka_about_creator_name">Руслан</string>
+    <string name="muzyka_about_creator_role">Создатель VibeBox</string>
+    <string name="muzyka_about_based_on">Лицензия GPL-3.0</string>
+    <string name="muzyka_main_server">Основной сервер</string>
 </resources>

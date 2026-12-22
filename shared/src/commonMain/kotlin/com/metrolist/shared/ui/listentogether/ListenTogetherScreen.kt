@@ -220,6 +220,7 @@ import com.metrolist.shared.generated.resources.listen_together_username_require
 import com.metrolist.shared.generated.resources.listen_together_users
 import com.metrolist.shared.generated.resources.listen_together_waiting_for_approval
 import com.metrolist.shared.generated.resources.listen_together_you_are_blocked
+import com.metrolist.shared.generated.resources.muzyka_main_server
 import com.metrolist.shared.generated.resources.not_set
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.reject
@@ -2359,9 +2360,13 @@ private fun ServerRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(serverName(server), style = MaterialTheme.typography.titleMedium)
             Text(
-                "${stringResource(
-                    server.location,
-                )} -\u00a0${server.operator ?: stringResource(Res.string.listen_together_custom_server_maintainer)}",
+                if (server.isCustom) {
+                    "${stringResource(
+                        server.location,
+                    )} -\u00a0${server.operator ?: stringResource(Res.string.listen_together_custom_server_maintainer)}"
+                } else {
+                    stringResource(server.location)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -2588,4 +2593,6 @@ private fun List<ListenTogetherLogEntry>.toShareText(): String =
     }
 
 @Composable
-private fun serverName(server: ListenTogetherServer): String = server.name ?: stringResource(Res.string.listen_together_custom_server_name)
+private fun serverName(server: ListenTogetherServer): String =
+    server.name
+        ?: stringResource(if (server.isCustom) Res.string.listen_together_custom_server_name else Res.string.muzyka_main_server)

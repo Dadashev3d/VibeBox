@@ -198,7 +198,7 @@ fun SettingsScreen(
         )
     }
     val appIconChoices =
-        availableAppIcons.map { icon ->
+        availableAppIcons.takeIf { it.size > 1 }.orEmpty().map { icon ->
             SettingsChoice(
                 id = icon.name,
                 label = stringResource(icon.labelRes),
