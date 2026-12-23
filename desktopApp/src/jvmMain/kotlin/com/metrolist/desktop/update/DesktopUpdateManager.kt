@@ -127,12 +127,21 @@ data class GitHubDesktopRelease(
      * a checksum is not offered.
      */
     val windowsFile: GitHubDesktopAsset?
-        get() =
-            assets.singleOrNull {
-                it.name == VIBEBOX_WINDOWS_FILE && it.state == "uploaded" && it.size in 1..MAX_WINDOWS_FILE_BYTES &&
-                    it.downloadUrl == "$VIBEBOX_RELEASES/download/$tagName/$VIBEBOX_WINDOWS_FILE" &&
-                    runCatching { parseGitHubSHA256(it.digest) }.isSuccess
-            }
+        get() = vibeBoxFile(VIBEBOX_WINDOWS_FILE, MAX_WINDOWS_FILE_BYTES)
+
+    /** What is inside [windowsFile], so that only the changed files are downloaded. Older releases have none. */
+    val windowsList: GitHubDesktopAsset?
+        get() = vibeBoxFile(VIBEBOX_WINDOWS_LIST, MAX_WINDOWS_LIST_BYTES)
+
+    private fun vibeBoxFile(
+        name: String,
+        maxSize: Long,
+    ): GitHubDesktopAsset? =
+        assets.singleOrNull {
+            it.name == name && it.state == "uploaded" && it.size in 1..maxSize &&
+                it.downloadUrl == "$VIBEBOX_RELEASES/download/$tagName/$name" &&
+                runCatching { parseGitHubSHA256(it.digest) }.isSuccess
+        }
 }
 
 @Serializable
@@ -195,6 +204,8 @@ internal fun desktopUpdateCheckIsDue(
 
 private const val VIBEBOX_RELEASES = "https://github.com/Dadashev3d/VibeBox/releases"
 private const val VIBEBOX_WINDOWS_FILE = "VibeBox-Windows.zip"
+private const val VIBEBOX_WINDOWS_LIST = "VibeBox-Windows.json"
+private const val MAX_WINDOWS_LIST_BYTES = 4L * 1024 * 1024
 private const val MAX_WINDOWS_FILE_BYTES = 600L * 1024 * 1024
 
 private fun desktopArchitecture(): String =

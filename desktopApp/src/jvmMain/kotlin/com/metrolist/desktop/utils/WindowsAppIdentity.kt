@@ -29,6 +29,13 @@ internal object WindowsAppIdentity {
             Advapi32Util.registrySetStringValue(WinReg.HKEY_CURRENT_USER, key, "DisplayName", displayName)
             Advapi32Util.registrySetStringValue(WinReg.HKEY_CURRENT_USER, key, "IconUri", icon.absolutePath)
         }.onFailure { AppLogger.warning("WindowsAppIdentity", "Unable to register Windows app identity", it) }
+        // The page behind a shared link opens the song here with vibebox://. The program may have been moved, so do it every time.
+        runCatching {
+            registerWindowsUriHandler(System.getProperty("jpackage.app-path")?.let(::File), displayName, "vibebox") { key, name, value ->
+                Advapi32Util.registryCreateKey(WinReg.HKEY_CURRENT_USER, key)
+                Advapi32Util.registrySetStringValue(WinReg.HKEY_CURRENT_USER, key, name, value)
+            }
+        }.onFailure { AppLogger.warning("WindowsAppIdentity", "Unable to register vibebox links", it) }
     }
 }
 

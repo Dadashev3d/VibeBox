@@ -245,6 +245,7 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
         }
         val songShareLinkChoices =
             listOf(
+                SettingsChoice(SongShareLink.VIBEBOX.name, stringResource(Res.string.app_name)),
                 SettingsChoice(SongShareLink.YOUTUBE_MUSIC.name, stringResource(Res.string.youtube_music)),
                 SettingsChoice(SongShareLink.SONG_LINK.name, stringResource(Res.string.song_link)),
             )

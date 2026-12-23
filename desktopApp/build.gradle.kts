@@ -16,6 +16,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.DigestInputStream
 import java.security.MessageDigest
+import java.time.LocalDateTime
 import java.util.Locale
 import java.util.Properties
 import java.util.UUID
@@ -224,6 +225,20 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
             val target = if (isSkikoRuntime) File(jar.parentFile, "metrolist-${jar.name}") else jar
             Files.move(stripped.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             if (target != jar) jar.delete()
+        }
+        // The same library must be the same file in every build: the program downloads only the changed files of an update.
+        outputFiles.asFileTree.matching { include("*.jar") }.forEach { jar ->
+            val fixed = File(jar.parentFile, "${jar.name}.tmp")
+            ZipFile(jar).use { source ->
+                ZipOutputStream(fixed.outputStream().buffered()).use { destination ->
+                    source.entries().asSequence().forEach { entry ->
+                        destination.putNextEntry(ZipEntry(entry.name).apply { setTimeLocal(LocalDateTime.of(1980, 2, 1, 0, 0)) })
+                        source.getInputStream(entry).use { it.copyTo(destination) }
+                        destination.closeEntry()
+                    }
+                }
+            }
+            Files.move(fixed.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
 }
@@ -680,7 +695,7 @@ tasks.named<ProcessResources>("jvmProcessResources") {
         )
     }
     if (platform != "win") {
-        exclude("next.ico", "pause.ico", "play.ico", "previous.ico")
+        exclude("next.ico", "pause.ico", "play.ico", "previous.ico", "vibebox.classlist")
     }
 }
 
@@ -716,6 +731,8 @@ tasks.withType<AbstractJLinkTask>().configureEach {
     val runtimeDirectory = destinationDir
     val toolchainHome = javaHome
     val javaName = if (platform == "win") "java.exe" else "java"
+    val keepJava = platform == "win"
+    inputs.property("keepJava", keepJava)
     inputs.property("baseCdsJvmArgs", cdsOptions)
     // Compose leaves JDK tools undeclared; fingerprint the full JDK before caching the linked runtime and CDS archive.
     inputs.dir(toolchainHome).withPropertyName("runtimeJdk").withPathSensitivity(PathSensitivity.RELATIVE)
@@ -735,7 +752,8 @@ tasks.withType<AbstractJLinkTask>().configureEach {
             }
             check(process.exitValue() == 0) { "Failed to generate the runtime CDS archive" }
         } finally {
-            java.delete()
+            // On Windows the program writes its own class archive with it, see FastStart.
+            if (!keepJava) java.delete()
         }
     }
 }
@@ -945,9 +963,31 @@ afterEvaluate {
                 "-Dmetrolist.cds.cache=$cdsCache",
                 "-Xshare:auto",
                 "-XX:+VerifySharedSpaces",
-                "-XX:+AutoCreateSharedArchive",
                 "-XX:SharedArchiveFile=$cdsCache/appcds-$sentryBundleId.jsa",
             )
+            // Recording the classes while the program runs makes the first start ten times slower with this many libraries.
+            // On Windows FastStart writes the archive.
+            if (platform != "win") launcherJvmArgs.add("-XX:+AutoCreateSharedArchive")
+        }
+        if (name == "createReleaseDistributableImpl" && platform == "win") {
+            val classList = layout.projectDirectory.file("src/jvmMain/resources/vibebox.classlist")
+            inputs.file(classList).withPropertyName("classList").withPathSensitivity(PathSensitivity.NONE)
+            val output = destinationDir
+            doLast {
+                // Java looks for the library of every class from the first one on, so those with the most classes go first.
+                val app = output.get().asFile.walkTopDown().single { it.name == "VibeBox.cfg" }.parentFile
+                val used = classList.asFile.readLines().filterNot { it.startsWith("@") || it.startsWith("#") }.mapTo(HashSet()) { it.substringBefore(' ') + ".class" }
+                val config = app.resolve("VibeBox.cfg")
+                val (libraries, others) = config.readLines().partition { it.startsWith("app.classpath=") }
+                val counts =
+                    libraries.associateWith { line ->
+                        ZipFile(app.resolve(line.substringAfterLast('\\'))).use { jar -> jar.entries().asSequence().count { it.name in used } }
+                    }
+                val first = libraries.sortedByDescending(counts::getValue).take(10)
+                val place = others.indexOf("[Application]") + 1
+                check(place > 0)
+                config.writeText((others.take(place) + first + (libraries - first.toSet()) + others.drop(place)).joinToString("\r\n", postfix = "\r\n"))
+            }
         }
     }
 }

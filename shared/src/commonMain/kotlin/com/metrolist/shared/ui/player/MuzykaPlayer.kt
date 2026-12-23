@@ -2,7 +2,6 @@ package com.metrolist.shared.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -49,6 +48,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.LocalSongDownloadControl
 import com.metrolist.shared.ui.components.MuzykaIcons
+import com.metrolist.shared.ui.components.episodeLongPress
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -65,19 +65,13 @@ private fun PlayerIcon(
     iconSize: Dp,
     active: Boolean = false,
     enabled: Boolean = true,
-    onLongClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        Modifier
+        modifier
             .size(size)
             .clip(CircleShape)
-            .combinedClickable(
-                enabled = enabled,
-                onClickLabel = label,
-                role = Role.Button,
-                onLongClick = onLongClick,
-                onClick = onClick,
-            ),
+            .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -119,7 +113,8 @@ internal fun MuzykaPlayerControls(
             onPrevious,
             56.dp,
             38.dp,
-            onLongClick = onLongPrevious,
+            // Holding winds the song back, in a podcast it goes to the previous episode.
+            modifier = Modifier.episodeLongPress(enabled = true, forward = false, action = onLongPrevious),
         )
         Box(
             Modifier
@@ -147,7 +142,7 @@ internal fun MuzykaPlayerControls(
             onNext,
             56.dp,
             38.dp,
-            onLongClick = onLongNext,
+            modifier = Modifier.episodeLongPress(enabled = true, forward = true, action = onLongNext),
         )
         PlayerIcon(
             if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,

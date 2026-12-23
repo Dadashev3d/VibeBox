@@ -705,6 +705,7 @@ internal fun Modifier.episodeLongPress(
     if (!enabled || action == null) return this
     val active = LocalPlayerSession.current?.podcastSeekActive ?: return this
     val seekActive = active.collectAsState()
+    val music = holdToSeek(enabled = true, forward = forward)
     val currentAction by rememberUpdatedState(action)
     val label = stringResource(if (forward) Res.string.podcast_skip_next_episode else Res.string.podcast_skip_previous_episode)
     val withSemantics =
@@ -716,7 +717,7 @@ internal fun Modifier.episodeLongPress(
                 }
             }
         } else {
-            this
+            music
         }
     // Stays attached when the skip lands on music, so the release can't also click the button.
     return withSemantics.pointerInput(Unit) {

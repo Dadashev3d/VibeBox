@@ -498,6 +498,7 @@ fun MiniPlayer(
 
                         IconButton(
                             onClick = onSkipNext,
+                            modifier = Modifier.holdToSeek(enabled = canSkipNext, forward = true),
                             enabled = canSkipNext,
                             colors =
                                 IconButtonDefaults.iconButtonColors(

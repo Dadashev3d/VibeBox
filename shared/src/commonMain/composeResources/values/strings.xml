@@ -2899,7 +2899,7 @@
     <!-- Translators: Setting title for which link format is used when sharing or copying a song. -->
     <string name="song_share_link">Song links</string>
     <!-- Translators: Supporting text for the song link format setting. -->
-    <string name="song_share_link_description">song.link opens a page with the song on other music services. Links with a timestamp and podcast episodes always use YouTube Music.</string>
+    <string name="song_share_link_description">VibeBox: whoever opens the link chooses between VibeBox and YouTube. song.link opens a page with the song on other music services.</string>
     <!-- Translators: Label for you in the Android app. -->
     <string name="you">You</string>
 

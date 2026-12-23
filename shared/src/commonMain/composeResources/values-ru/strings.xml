@@ -2783,7 +2783,7 @@
     <string name="already_in_playlist">Уже добавлено</string>
     <string name="no_new_playlist_suggestions">Нет новых предложенных плейлистов</string>
     <string name="song_share_link">Ссылки на трек</string>
-    <string name="song_share_link_description">song.link открывает страницу трека в других музыкальных сервисах. Для ссылок с меткой времени и выпусков подкастов всегда используется YouTube Music.</string>
+    <string name="song_share_link_description">VibeBox: тот, кто откроет ссылку, сам выберет, где слушать, в VibeBox или в YouTube. song.link открывает страницу трека в других музыкальных сервисах.</string>
     <string name="resume_on_bluetooth_connect">Возобновлять при подключении Bluetooth</string>
     <string name="resume_on_bluetooth_connect_desc">Возобновлять приостановленное воспроизведение при подключении аудиоустройства Bluetooth, пока запущен плеер.</string>
     <string name="cast_volume_step">Шаг громкости при трансляции</string>

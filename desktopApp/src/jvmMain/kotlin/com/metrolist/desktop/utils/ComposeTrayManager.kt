@@ -38,6 +38,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.utils.OsUtil
+import com.sun.jna.Native
+import com.sun.jna.platform.win32.WinDef.HWND
 import dev.nucleusframework.tray.Tray as NativeTray
 import dev.nucleusframework.window.tao.TaoWindow
 import java.awt.Desktop
@@ -113,6 +115,10 @@ object ComposeTrayManager {
             showWindow()
         }
     }
+
+    /** The main window as Windows knows it. */
+    internal fun programHandle(): HWND? =
+        mainWindow?.takeIf { OsUtil.isWindows && it.isDisplayable }?.let { HWND(Native.getComponentPointer(it)) }
 
     fun showWindow() {
         runOnDesktopUiThread {

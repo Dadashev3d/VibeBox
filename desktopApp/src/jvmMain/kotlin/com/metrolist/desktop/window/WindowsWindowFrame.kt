@@ -456,7 +456,7 @@ fun FrameWindowScope.WindowsWindowFrame(
 
     LaunchedEffect(procedure.taskbarGeneration) {
         if (procedure.taskbarGeneration > 0) {
-            taskbar.taskbarCreated()
+            taskbar.taskbarCreated(newButton = true)
             TaskbarProgressManager.refresh()
         }
     }

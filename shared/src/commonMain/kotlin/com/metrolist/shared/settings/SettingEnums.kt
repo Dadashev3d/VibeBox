@@ -218,4 +218,4 @@ enum class GridItemSize {
     SMALL,
 }
 
-enum class SongShareLink { YOUTUBE_MUSIC, SONG_LINK }
+enum class SongShareLink { VIBEBOX, YOUTUBE_MUSIC, SONG_LINK }

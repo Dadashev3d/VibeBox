@@ -83,9 +83,14 @@ internal class WindowsTaskbarController(
     private var registered = false
     private var buttons = emptyList<ThumbnailToolbarButton>()
 
-    fun taskbarCreated() =
+    /** [newButton]: Windows has made the button anew, and a new button has no player controls yet. */
+    fun taskbarCreated(newButton: Boolean = false) =
         execute {
             ready = true
+            if (newButton && registered && isWindow()) {
+                unregister()
+                registered = false
+            }
             render()
         }
 

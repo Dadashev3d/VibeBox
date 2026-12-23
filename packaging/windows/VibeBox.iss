@@ -1,6 +1,6 @@
 ﻿; VibeBox installer for Windows (Inno Setup 6). GPL-3.0.
 ; The window is drawn by screens.py; the standard wizard works behind it, moved out of sight.
-; ISCC /DVersion=14.2.8 /DSource=<folder with VibeBox.exe, app, runtime> /DUi=<screens.py output> /DOut=<folder> VibeBox.iss
+; ISCC /DVersion=14.2.9 /DSource=<folder with VibeBox.exe, app, runtime> /DUi=<screens.py output> /DOut=<folder> VibeBox.iss
 ; Installs for the current user, no administrator rights: the program updates itself in its own folder.
 
 [Setup]
@@ -69,6 +69,13 @@ Source: "{#Source}\runtime\*"; DestDir: "{app}\runtime"; Flags: ignoreversion re
 [Icons]
 Name: "{autoprograms}\VibeBox"; Filename: "{app}\VibeBox.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\VibeBox"; Filename: "{app}\VibeBox.exe"; WorkingDir: "{app}"; Check: WantsDesktopIcon
+
+[Registry]
+; The page behind a shared link opens the song here. The program writes the same keys at every start.
+Root: HKCU; Subkey: "Software\Classes\vibebox"; ValueType: string; ValueData: "VibeBox"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\vibebox"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\vibebox\DefaultIcon"; ValueType: string; ValueData: """{app}\VibeBox.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\vibebox\shell\open\command"; ValueType: string; ValueData: """{app}\VibeBox.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\VibeBox.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,VibeBox}"; Flags: nowait postinstall skipifsilent

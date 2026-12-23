@@ -209,6 +209,14 @@
                 <data android:pathPrefix="/" />
             </intent-filter>
 
+            <!-- The page behind a shared link opens the song with this. Its https address is left to the browser on purpose. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="vibebox" />
+            </intent-filter>
+
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />

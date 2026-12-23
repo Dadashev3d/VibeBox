@@ -7,8 +7,12 @@ private val youtubeVideoId = Regex("^[A-Za-z0-9_-]+$")
 private val listenTogetherRoomCode = Regex("^[A-Za-z0-9]{8}$")
 private val partyCodePattern = Regex("^[A-Za-z0-9_-]{1,64}$")
 
+/** Links from the page of VibeBox start with vibebox:// and are built like those of Metrolist. */
+fun vibeBoxLinkToMetrolist(text: String): String =
+    if (text.startsWith("vibebox://", ignoreCase = true)) "metrolist://" + text.substring("vibebox://".length) else text
+
 fun normalizeMetrolistShareUrl(text: String): String {
-    val trimmed = text.trim()
+    val trimmed = vibeBoxLinkToMetrolist(text.trim())
     if (trimmed.startsWith("metrolist://", ignoreCase = true)) {
         val afterScheme = trimmed.substring("metrolist://".length).trimStart('/')
         if (afterScheme.startsWith("open?", ignoreCase = true)) {
@@ -34,6 +38,7 @@ fun normalizeMetrolistShareUrl(text: String): String {
         runCatching {
             Url(if (trimmed.contains("://")) trimmed else "https://$trimmed")
         }.getOrNull() ?: return trimmed
+    ShareUrls.behindPage(url)?.let { return it }
 
     val host = url.host.lowercase().removeSuffix(".")
     val isMetrolistHost =

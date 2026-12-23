@@ -129,6 +129,7 @@ import com.metrolist.desktop.ui.components.VideoFullscreenOverlay
 import com.metrolist.desktop.ui.download.DesktopSongDownloadControl
 import com.metrolist.desktop.ui.download.SongDownloadDialogs
 import com.metrolist.desktop.ui.update.UpdateNotice
+import com.metrolist.desktop.update.FastStart
 import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
 import com.metrolist.desktop.ui.layouts.LayoutUtils
@@ -288,6 +289,7 @@ import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
 import kotlin.coroutines.resume
 import kotlin.system.exitProcess
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -982,6 +984,7 @@ fun main(args: Array<String>) {
         // The JDK reads this once when its default proxy selector initializes.
         if (OsUtil.isWindows) System.getProperties().putIfAbsent("java.net.useSystemProxies", "true")
         val _ = runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
+        val _ = runCatching { FastStart.readNewFiles() }
         startup.trace("main")
         if (recoveryIndex >= 0 || pendingReport != null) {
             val reportId = pendingReport ?: args.getOrElse(recoveryIndex + 1) { "" }
@@ -1174,6 +1177,11 @@ private fun runDesktopApp(args: Array<String>) {
         } else {
             null
         }
+    applicationScope.launch {
+        startup.windowShown.await()
+        delay(20.seconds)
+        FastStart.prepareArchive()
+    }
     val systemJvmLocale = DesktopLocaleManager.systemLocale
     // Create shared snapshot state before backend coroutines or composition first access it.
     val _ = UiState

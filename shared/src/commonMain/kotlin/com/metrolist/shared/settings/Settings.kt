@@ -787,7 +787,7 @@ class Settings(
     var tealPdsUrl by preference(TealPdsUrlKey, "")
     var tealEnabled by preference(TealEnabledKey, false)
     var tealUseNowPlaying by preference(TealUseNowPlayingKey, true)
-    var songShareLink by preference(SongShareLinkKey, SongShareLink.YOUTUBE_MUSIC.name)
+    var songShareLink by preference(SongShareLinkKey, SongShareLink.VIBEBOX.name)
     var pendingScrobblesJson by preference("[]")
     var corruptPendingScrobblesJson by preference("")
     var systemInDarkTheme by preference(false)

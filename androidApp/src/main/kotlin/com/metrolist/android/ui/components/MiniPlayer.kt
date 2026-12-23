@@ -7,6 +7,7 @@
 
 package com.metrolist.android.ui.components
 
+import com.metrolist.shared.ui.components.holdToSeek
 import com.metrolist.shared.ui.player.coverTint
 import android.os.SystemClock
 import android.widget.Toast
@@ -1313,7 +1314,11 @@ private fun VintageMiniPlayerContent(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
-            modifier = Modifier.testTag("mini_player_skip_next").tvFocusHighlight(CircleShape, scale = 1f),
+            modifier =
+                Modifier
+                    .holdToSeek(enabled = canSkipNext, forward = true)
+                    .testTag("mini_player_skip_next")
+                    .tvFocusHighlight(CircleShape, scale = 1f),
             shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(

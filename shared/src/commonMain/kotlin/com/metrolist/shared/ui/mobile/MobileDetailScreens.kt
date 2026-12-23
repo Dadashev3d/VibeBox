@@ -1118,7 +1118,7 @@ internal fun MobilePodcastScreen(
         },
         onDownload = null,
         onShare = { episode ->
-            onShare(ShareUrls.youtubeMusicSong(episode.id))
+            onShare(ShareUrls.episode(episode.id))
         },
         contentPadding = PaddingValues(bottom = 88.dp + bottomContentPadding),
         modifier = modifier.fillMaxSize(),

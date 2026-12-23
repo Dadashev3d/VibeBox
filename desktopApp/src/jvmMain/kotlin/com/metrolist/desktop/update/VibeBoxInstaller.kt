@@ -1,5 +1,6 @@
 package com.metrolist.desktop.update
 
+import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.prepareDesktopRelaunch
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.network.sharedOkHttpClient
@@ -70,9 +71,15 @@ internal class VibeBoxInstaller(
                 throw UpdateException(UpdateFailure.FOLDER, "Cannot write to the program folder", e)
             }
             try {
-                val archive = download(asset, onProgress)
+                val target = stage.resolve("new")
+                if (!takeChanges(release, asset, root, target, onProgress)) {
+                    val archive = download(asset, onProgress)
+                    onProgress(null)
+                    unpack(archive, target, release.version)
+                }
                 onProgress(null)
-                unpack(archive, stage.resolve("new"), release.version)
+                // The antivirus checks every new file when it is first read. Better here than while the new version opens.
+                FastStart.readAll(target)
             } catch (e: Throwable) {
                 val _ = runCatching { stage.deleteTree() }
                 // A cancelled call ends as an I/O error; report the cancellation instead.
@@ -82,12 +89,49 @@ internal class VibeBoxInstaller(
         }
     }
 
+    /**
+     * Puts the new version together from the files that are already here and the changed parts of the archive. Returns false
+     * when that is not possible, then the whole archive is downloaded. Every file is checked either way.
+     */
+    private suspend fun takeChanges(
+        release: GitHubDesktopRelease,
+        asset: GitHubDesktopAsset,
+        root: Path,
+        target: Path,
+        onProgress: (Int?) -> Unit,
+    ): Boolean {
+        val list = release.windowsList ?: return false
+        if (Files.isRegularFile(archivePath(asset))) return false
+        try {
+            onProgress(0)
+            val changes = UpdateChanges(client, "VibeBox-Desktop/${BuildConfig.APP_VERSION}") { activeCall = it }
+            val files = changes.readList(list, asset).filter { it.path.substringBefore('/') in PROGRAM_FILES }
+            val (missing, bytes) = changes.reuse(files, root, target)
+            requireSpace(target.parent, bytes)
+            changes.fetch(asset, missing, target, onProgress)
+            checkVersion(target, release.version)
+            AppLogger.info("Updates", "Downloaded ${missing.size} of ${files.size} files")
+            return true
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (e is UpdateException && e.reason == UpdateFailure.NO_SPACE) throw e
+            AppLogger.warning("Updates", "Downloading the whole archive instead of the changes", e)
+            target.deleteTree()
+            return false
+        } finally {
+            activeCall = null
+        }
+    }
+
+    private fun archivePath(asset: GitHubDesktopAsset): Path =
+        cacheDirectory.resolve("VibeBox-${parseGitHubSHA256(asset.digest).toHexString().take(16)}.zip")
+
     private suspend fun download(
         asset: GitHubDesktopAsset,
         onProgress: (Int?) -> Unit,
     ): Path {
         val digest = parseGitHubSHA256(asset.digest)
-        val archive = cacheDirectory.resolve("VibeBox-${digest.toHexString().take(16)}.zip")
+        val archive = archivePath(asset)
         val partial = cacheDirectory.resolve("${archive.fileName}.part")
         Files.newDirectoryStream(cacheDirectory, "VibeBox-*").use { files ->
             files.filter { it != archive }.forEach { Files.deleteIfExists(it) }
@@ -170,11 +214,18 @@ internal class VibeBoxInstaller(
         } catch (e: IOException) {
             throw UpdateException(UpdateFailure.FOLDER, "The archive cannot be unpacked", e)
         }
+        checkVersion(target, version)
+    }
+
+    private fun checkVersion(
+        target: Path,
+        version: String,
+    ) {
         val complete = REQUIRED_FILES.all { Files.isRegularFile(target.resolve(it)) }
         // An archive of another version would be offered again after every update.
         val rightVersion =
             complete && Files.readAllLines(target.resolve(PROGRAM_CONFIG)).any { it == "java-options=-Djpackage.app-version=$version" }
-        if (!rightVersion) throw UpdateException(UpdateFailure.BROKEN_FILE, "The archive does not contain VibeBox $version")
+        if (!rightVersion) throw UpdateException(UpdateFailure.BROKEN_FILE, "These are not the files of VibeBox $version")
     }
 
     private fun write(
@@ -305,14 +356,20 @@ internal class VibeBoxInstaller(
             >"%VB_CACHE%\result.txt" echo ok
             del /f /q "%VB_CACHE%\VibeBox-*.zip"
             call :log done
+            call :start
             goto clean
             :back
             call :log failed, putting the old files back
             for %%F in (runtime app VibeBox.exe) do call :restore %%F
             for %%F in (runtime app VibeBox.exe) do if exist %U%\old\%%F goto launch
+            call :start
             :clean
             rd /s /q %U%
+            exit /b
             :launch
+            call :start
+            exit /b
+            :start
             call :log starting
             if exist "%VB_APP%\VibeBox.exe" start "" "%VB_APP%\VibeBox.exe"
             exit /b

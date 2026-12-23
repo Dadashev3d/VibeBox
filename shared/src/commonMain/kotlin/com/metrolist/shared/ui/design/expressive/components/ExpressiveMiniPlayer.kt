@@ -86,6 +86,7 @@ import com.metrolist.shared.settings.expressiveMiniPlayerButtons
 import com.metrolist.shared.ui.components.PlayerSheetSurface
 import com.metrolist.shared.ui.components.WavyCircularProgressIndicator
 import com.metrolist.shared.ui.components.currentSongArtworkShape
+import com.metrolist.shared.ui.components.holdToSeek
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberArtworkShapeRotation
 import com.metrolist.shared.ui.components.rememberTrackMarquee
@@ -354,6 +355,7 @@ fun ExpressiveMiniPlayer(
                                         background = scheme.onPrimary,
                                         tint = scheme.primary,
                                         enabled = canSkipNext,
+                                        modifier = Modifier.holdToSeek(enabled = canSkipNext, forward = true),
                                         onClick = onSkipNext,
                                     )
                                 }
@@ -430,11 +432,12 @@ private fun ExpressiveMiniButton(
     background: Color,
     tint: Color,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Box(
         modifier =
-            Modifier
+            modifier
                 .size(36.dp)
                 .tvFocusHighlight(CircleShape, scale = 1f)
                 .clip(CircleShape)

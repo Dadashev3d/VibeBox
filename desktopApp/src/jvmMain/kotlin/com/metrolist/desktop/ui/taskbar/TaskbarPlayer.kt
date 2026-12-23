@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,6 +68,7 @@ import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.window.TaskbarPlayerLayout
 import com.metrolist.desktop.window.WindowVisibility
+import com.metrolist.desktop.window.WindowsTaskbarButton
 import com.metrolist.desktop.window.WindowsTaskbarPlacement
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.next
@@ -85,6 +87,7 @@ import java.awt.Rectangle
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import com.metrolist.desktop.generated.resources.Res as VibeBoxRes
 
 /**
@@ -111,6 +114,7 @@ fun TaskbarPlayerWindow(programMinimized: Boolean) {
         focusable = false,
         alwaysOnTop = true,
     ) {
+        ProgramButtonHidden(placement.ready && !placement.covered)
         MetrolistTheme {
             val colors = MaterialTheme.colorScheme
             LaunchedEffect(window) {
@@ -134,6 +138,27 @@ fun TaskbarPlayerWindow(programMinimized: Boolean) {
     }
 }
 
+/**
+ * The player stands for the whole program, a second VibeBox button next to it is not needed. The button is back as soon as the
+ * player goes away for any reason, otherwise the program could not be reached.
+ */
+@Composable
+private fun ProgramButtonHidden(playerVisible: Boolean) {
+    if (!playerVisible) return
+    val program = remember { ComposeTrayManager.programHandle() } ?: return
+    LaunchedEffect(program) {
+        while (true) {
+            // Explorer makes the button again when it starts anew.
+            WindowsTaskbarButton.hide(program)
+            delay(BUTTON_CHECK)
+        }
+    }
+    DisposableEffect(program) {
+        onDispose { WindowsTaskbarButton.restore(program) }
+    }
+}
+
+private val BUTTON_CHECK = 2.seconds
 private val DOCK_CHECK = 120.milliseconds
 private val FREE_CHECK = 500.milliseconds
 

@@ -240,12 +240,14 @@ private class VerifyReleaseDistributableAction(
         listOf(
             "-Xshare:auto",
             "-XX:+VerifySharedSpaces",
-            "-XX:+AutoCreateSharedArchive",
             "-XX:SharedArchiveFile=",
             "-Dmetrolist.cds.cache=",
         ).forEach { option ->
             check(launcherConfig.contains("java-options=$option")) { "Release launcher is missing $option" }
         }
+        val windows = root.walkTopDown().any { it.name == "VibeBox.exe" }
+        check(launcherConfig.contains("AutoCreateSharedArchive") != windows) { "Only Windows writes the class archive by itself" }
+        check(!windows || runtimeRelease.parentFile.resolve("bin/java.exe").isFile) { "The class archive needs java.exe" }
         val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
         if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
 

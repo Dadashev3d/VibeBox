@@ -22,6 +22,7 @@ import com.metrolist.shared.utils.extractListenTogetherRoomCode
 import com.metrolist.shared.utils.isListenTogetherUrl
 import com.metrolist.shared.utils.parseYouTubePodcastId
 import com.metrolist.shared.utils.parseYouTubeUrl
+import com.metrolist.shared.utils.vibeBoxLinkToMetrolist
 import java.awt.Desktop
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
@@ -85,11 +86,13 @@ object DesktopUrlHandler {
 
     fun normalizeUrl(raw: String): String? {
         val trimmed =
-            raw
-                .trim()
-                .removeSurrounding("\"")
-                .removeSurrounding("'")
-                .trim()
+            vibeBoxLinkToMetrolist(
+                raw
+                    .trim()
+                    .removeSurrounding("\"")
+                    .removeSurrounding("'")
+                    .trim(),
+            )
         if (trimmed.isEmpty()) return null
 
         if (trimmed.startsWith("metrolist://", ignoreCase = true)) {
