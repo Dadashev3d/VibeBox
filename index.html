@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<!-- The page behind the links shared from VibeBox: https://dadashev3d.github.io/VibeBox/?v=ID, also list, album, artist and podcast. GPL-3.0. -->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; img-src 'self' https://i.ytimg.com; connect-src https://www.youtube.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0E1C22">
+<meta property="og:title" content="Музыка из VibeBox">
+<meta property="og:description" content="Откройте в VibeBox или в YouTube">
+<meta property="og:image" content="https://dadashev3d.github.io/VibeBox/vibebox.png">
+<meta property="og:type" content="website">
+<title>VibeBox</title>
+<link rel="icon" href="vibebox.png">
+<style>
+@font-face { font-family: Onest; src: url(onest.ttf); font-weight: 100 900; font-display: swap; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); background: #0E1C22; color: #F2F6F5; font: 500 16px/1.45 Onest, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+main { width: 100%; max-width: 400px; }
+.cover { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 24px; background: #182B33; }
+.logo { display: block; width: 96px; height: 96px; border-radius: 24px; }
+h1 { margin-top: 24px; font-size: 26px; line-height: 1.2; font-weight: 800; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.by { margin-top: 6px; color: #BACACE; overflow-wrap: anywhere; }
+.actions { display: grid; gap: 12px; margin-top: 28px; }
+a.button { display: flex; align-items: center; justify-content: center; min-height: 58px; padding: 12px 20px; border-radius: 29px; background: #223941; color: #F2F6F5; font-size: 17px; font-weight: 700; text-align: center; text-decoration: none; transition: transform .14s ease-out; }
+a.button.main { background: #FFC24B; color: #1B1402; }
+a.button:active { transform: scale(.98); }
+a:focus-visible { outline: 3px solid #F2F6F5; outline-offset: 3px; }
+.note { margin-top: 20px; color: #BACACE; font-size: 15px; }
+.note a { color: #FFC24B; text-underline-offset: 3px; }
+@media (hover: hover) { a.button:hover { filter: brightness(1.08); } }
+@media (prefers-reduced-motion: reduce) { a.button { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" id="logo" src="vibebox.png" alt="">
+  <img class="cover" id="cover" alt="" hidden>
+  <h1 id="title">VibeBox</h1>
+  <p class="by" id="by" hidden></p>
+  <div class="actions" id="actions">
+    <a class="button main" id="vibebox" hidden></a>
+    <a class="button" id="youtube" hidden></a>
+  </div>
+  <p class="note" id="note" hidden><span id="noteText"></span> <a id="download"></a></p>
+</main>
+<script>
+(() => {
+  const ru = !/^en/i.test(navigator.language || "ru");
+  const text = ru
+    ? { v: "Песня", list: "Плейлист", album: "Альбом", artist: "Исполнитель", podcast: "Подкаст", none: "Музыкальный плеер для Android и Windows",
+        vibebox: "Открыть в VibeBox", youtube: "Открыть в YouTube", have: "Ещё нет VibeBox?", missing: "Не открылось? Похоже, VibeBox здесь не установлен.",
+        get: "Скачать", other: "VibeBox есть для Android и Windows." }
+    : { v: "Song", list: "Playlist", album: "Album", artist: "Artist", podcast: "Podcast", none: "Music player for Android and Windows",
+        vibebox: "Open in VibeBox", youtube: "Open in YouTube", have: "No VibeBox yet?", missing: "Nothing opened? VibeBox does not seem to be installed here.",
+        get: "Download", other: "VibeBox is for Android and Windows." };
+  document.documentElement.lang = ru ? "ru" : "en";
+  const $ = id => document.getElementById(id);
+  const query = new URLSearchParams(location.search);
+  const kind = ["v", "list", "album", "artist", "podcast"].find(name => /^[A-Za-z0-9_-]{1,128}$/.test(query.get(name) || ""));
+  const id = kind && query.get(kind);
+  const time = /^\d{1,6}$/.test(query.get("t") || "") ? "&t=" + query.get("t") + "s" : "";
+  const path = { v: "watch?v=" + id + time, list: "playlist?list=" + id, album: "browse/" + id, artist: "channel/" + id, podcast: "browse/" + id }[kind];
+  const android = /Android/i.test(navigator.userAgent);
+  const windows = /Windows NT/i.test(navigator.userAgent);
+  const release = "https://github.com/Dadashev3d/VibeBox/releases/latest";
+
+  const note = message => {
+    $("noteText").textContent = message;
+    $("download").textContent = text.get;
+    $("download").href = android ? release + "/download/VibeBox.apk" : windows ? release + "/download/VibeBox-Setup.exe" : release;
+    $("download").hidden = !android && !windows;
+    $("note").hidden = false;
+  };
+
+  if (kind) {
+    $("title").textContent = text[kind];
+    // YouTube has pages of albums and podcasts only on the music site.
+    $("youtube").href = (kind === "album" || kind === "podcast" ? "https://music.youtube.com/" : "https://www.youtube.com/") + path;
+    $("youtube").textContent = text.youtube;
+    $("youtube").hidden = false;
+    if (android || windows) {
+      const target = "open?url=" + encodeURIComponent("https://music.youtube.com/" + path);
+      const missing = new URL(location.href);
+      missing.searchParams.set("missing", "1");
+      $("vibebox").href = android
+        ? "intent://" + target + "#Intent;scheme=vibebox;package=app.muzyka.player;S.browser_fallback_url=" + encodeURIComponent(missing.href) + ";end"
+        : "vibebox://" + target;
+      $("vibebox").textContent = text.vibebox;
+      $("vibebox").hidden = false;
+      $("vibebox").addEventListener("click", () => setTimeout(() => { if (!document.hidden) note(text.missing); }, 2500));
+    }
+  } else {
+    $("by").textContent = text.none;
+    $("by").hidden = false;
+  }
+  note(!android && !windows ? text.other : query.has("missing") ? text.missing : kind ? text.have : "");
+
+  if (kind === "v") {
+    const cover = $("cover");
+    cover.onload = () => { cover.hidden = false; $("logo").hidden = true; };
+    cover.src = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+  }
+  if (kind === "v" || kind === "list") {
+    fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/" + (kind === "v" ? "watch?v=" : "playlist?list=") + id))
+      .then(answer => answer.ok ? answer.json() : null)
+      .then(about => {
+        if (!about || !about.title) return;
+        $("title").textContent = document.title = about.title;
+        if (about.author_name) { $("by").textContent = about.author_name.replace(/ - Topic$/, ""); $("by").hidden = false; }
+      })
+      .catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
