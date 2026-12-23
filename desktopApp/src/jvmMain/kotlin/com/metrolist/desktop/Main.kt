@@ -139,6 +139,7 @@ import com.metrolist.desktop.ui.screens.LoginDialog
 import com.metrolist.desktop.ui.screens.settings.ApplicationLogsDialog
 import com.metrolist.desktop.ui.screens.settings.IntegrationsOverlay
 import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
+import com.metrolist.desktop.ui.taskbar.TaskbarPlayerWindow
 import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
@@ -1945,6 +1946,7 @@ private fun runDesktopApp(args: Array<String>) {
 
         if (integrationsReady && Settings.shared.desktopOnboardingComplete) {
             MiniplayerWindow()
+            TaskbarPlayerWindow(programMinimized = windowState.isMinimized)
         }
 
         // System tray icon (stock Compose Tray on macOS, ComposeNativeTray on Linux/Windows)

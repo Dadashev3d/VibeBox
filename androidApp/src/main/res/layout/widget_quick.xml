@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:theme="@style/Theme.Widget.Metrolist"
+    tools:ignore="UseAppTint,MergeRootFrame"
+    tools:targetApi="s">
+
+    <!-- The root receives responsive padding; this layer keeps the clipped background inset. -->
+    <FrameLayout
+        android:id="@+id/widget_player_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_background"
+        android:clipToOutline="true"
+        tools:ignore="UselessParent">
+
+        <ImageView
+            android:id="@+id/widget_surface_background"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_background" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:padding="10dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/widget_quick_liked"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:contentDescription="@string/widget_quick_liked"
+                    android:focusable="true">
+
+                    <ImageView
+                        android:id="@+id/widget_quick_liked_background"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/widget_quick_tile"
+                        android:tint="@color/widget_button" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="2dp"
+                        android:paddingVertical="4dp">
+
+                        <ImageView
+                            android:id="@+id/widget_quick_liked_icon"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_widget_heart_outline_nav"
+                            android:tint="@color/widget_on_button" />
+
+                        <TextView
+                            android:id="@+id/widget_quick_liked_label"
+                            android:layout_width="match_parent"
+                            android:layout_height="16sp"
+                            android:layout_marginTop="4dp"
+                            android:autoSizeMaxTextSize="12sp"
+                            android:autoSizeMinTextSize="7sp"
+                            android:autoSizeStepGranularity="0.5sp"
+                            android:autoSizeTextType="uniform"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:text="@string/widget_quick_liked"
+                            android:textColor="@color/widget_on_button"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/widget_quick_offline"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:contentDescription="@string/widget_quick_offline"
+                    android:focusable="true">
+
+                    <ImageView
+                        android:id="@+id/widget_quick_offline_background"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/widget_quick_tile"
+                        android:tint="@color/widget_secondary_container" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="2dp"
+                        android:paddingVertical="4dp">
+
+                        <ImageView
+                            android:id="@+id/widget_quick_offline_icon"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_widget_download"
+                            android:tint="@color/widget_on_secondary_container" />
+
+                        <TextView
+                            android:id="@+id/widget_quick_offline_label"
+                            android:layout_width="match_parent"
+                            android:layout_height="16sp"
+                            android:layout_marginTop="4dp"
+                            android:autoSizeMaxTextSize="12sp"
+                            android:autoSizeMinTextSize="7sp"
+                            android:autoSizeStepGranularity="0.5sp"
+                            android:autoSizeTextType="uniform"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:text="@string/widget_quick_offline"
+                            android:textColor="@color/widget_on_secondary_container"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="8dp"
+                android:layout_weight="1"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/widget_quick_search"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:contentDescription="@string/search"
+                    android:focusable="true">
+
+                    <ImageView
+                        android:id="@+id/widget_quick_search_background"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/widget_quick_tile"
+                        android:tint="@color/widget_secondary_container" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="2dp"
+                        android:paddingVertical="4dp">
+
+                        <ImageView
+                            android:id="@+id/widget_quick_search_icon"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_widget_search"
+                            android:tint="@color/widget_on_secondary_container" />
+
+                        <TextView
+                            android:id="@+id/widget_quick_search_label"
+                            android:layout_width="match_parent"
+                            android:layout_height="16sp"
+                            android:layout_marginTop="4dp"
+                            android:autoSizeMaxTextSize="12sp"
+                            android:autoSizeMinTextSize="7sp"
+                            android:autoSizeStepGranularity="0.5sp"
+                            android:autoSizeTextType="uniform"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:text="@string/search"
+                            android:textColor="@color/widget_on_secondary_container"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/widget_quick_mix"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:contentDescription="@string/widget_quick_mix"
+                    android:focusable="true">
+
+                    <ImageView
+                        android:id="@+id/widget_quick_mix_background"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/widget_quick_tile"
+                        android:tint="@color/widget_secondary_container" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="2dp"
+                        android:paddingVertical="4dp">
+
+                        <ImageView
+                            android:id="@+id/widget_quick_mix_icon"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_widget_shuffle"
+                            android:tint="@color/widget_on_secondary_container" />
+
+                        <TextView
+                            android:id="@+id/widget_quick_mix_label"
+                            android:layout_width="match_parent"
+                            android:layout_height="16sp"
+                            android:layout_marginTop="4dp"
+                            android:autoSizeMaxTextSize="12sp"
+                            android:autoSizeMinTextSize="7sp"
+                            android:autoSizeStepGranularity="0.5sp"
+                            android:autoSizeTextType="uniform"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:text="@string/widget_quick_mix"
+                            android:textColor="@color/widget_on_secondary_container"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </FrameLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

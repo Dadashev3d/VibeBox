@@ -1070,6 +1070,12 @@ class Settings(
     var enableSystemWindowFrame by preference(false)
     var minimizeToTrayOnClose by preference(defaultMinimizeToTrayOnClose())
     var desktopTrayToggleOnClick by preference(true)
+
+    /** The small player over the Windows taskbar while VibeBox is minimized. */
+    var taskbarPlayerEnabled by preference(true)
+    var taskbarPlayerFree by preference(false)
+    var taskbarPlayerOffset by preference(-1)
+    var taskbarPlayerPlace by preference("")
     var showTaskbarProgress by preference(ShowTaskbarProgressKey, false)
     var waylandDefaultFrameApplied by preference(false)
     var disableWaylandScaleFix by preference(false)

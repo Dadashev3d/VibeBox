@@ -1,18 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Material 3 baseline scheme (matches the app's default seed) for Android &lt; 12, light -->
-    <color name="widget_surface">#F3EDF7</color>
-    <color name="widget_surface_highest">#E6E0E9</color>
-    <color name="widget_on_surface">#1D1B20</color>
-    <color name="widget_on_surface_variant">#49454F</color>
-    <color name="widget_primary">#6750A4</color>
+    <!-- VibeBox palette, light. Shown until the app draws the widget with the chosen theme. -->
+    <color name="widget_surface">#F7FAFA</color>
+    <color name="widget_surface_highest">#DDE9EA</color>
+    <color name="widget_on_surface">#13242B</color>
+    <color name="widget_on_surface_variant">#4C626A</color>
+    <color name="widget_primary">#BA7517</color>
     <color name="widget_on_primary">#FFFFFF</color>
-    <color name="widget_primary_container">#EADDFF</color>
-    <color name="widget_on_primary_container">#21005D</color>
-    <color name="widget_secondary_container">#E8DEF8</color>
-    <color name="widget_on_secondary_container">#1D192B</color>
-    <color name="widget_tertiary">#7D5260</color>
+    <color name="widget_primary_container">#FFE3AC</color>
+    <color name="widget_on_primary_container">#1B1402</color>
+    <color name="widget_secondary_container">#DDE9EA</color>
+    <color name="widget_on_secondary_container">#13242B</color>
+    <color name="widget_tertiary">#2F6A6C</color>
     <color name="widget_on_tertiary">#FFFFFF</color>
-    <color name="widget_tertiary_container">#FFD8E4</color>
-    <color name="widget_on_tertiary_container">#31111D</color>
+    <color name="widget_tertiary_container">#CFE6E6</color>
+    <color name="widget_on_tertiary_container">#13242B</color>
+    <color name="widget_button">#FFC24B</color>
+    <color name="widget_on_button">#1B1402</color>
+    <color name="widget_wave_rest">#C3D3D7</color>
 </resources>

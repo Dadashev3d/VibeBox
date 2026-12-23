@@ -729,6 +729,45 @@
         </receiver>
 
         <receiver
+            android:name="com.metrolist.android.widget.MusicStripWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_strip_player">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_strip_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.metrolist.android.widget.MusicCoverWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_cover_player">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_cover_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.metrolist.android.widget.QuickWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_quick_buttons">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_widget_info" />
+        </receiver>
+
+        <receiver
             android:name="com.metrolist.android.widget.ExpressiveWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_expressive_player">

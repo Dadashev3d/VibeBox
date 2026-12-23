@@ -24,6 +24,8 @@ Changes made to the original, 19 to 23 December 2026:
 - languages reduced to Russian and English, language choice on the first screen;
 - crash log upload and the Sentry reports are not part of the VibeBox build;
 - Windows version: new name, icon, menu, home screen and player bar, in-app updates from this repository with their own update window (animated sound wave);
+- home screen widgets for Android (player, strip, cover, quick buttons) and a small player on the Windows taskbar;
+- Windows: when YouTube rejects the video stream of a song, playback continues with audio only;
 - installer for Windows (`packaging/windows`);
 - updates come from this repository; nightly, root and Shizuku update options removed;
 - about page rewritten, the original name and logo are no longer shown in the app screens, alternate launcher icons are not offered.

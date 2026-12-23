@@ -1160,6 +1160,18 @@
     <string name="widget_description">Виджет музыкального плеера с кнопками управления воспроизведением</string>
     <string name="turntable_widget_description">Виджет с круглой обложкой и кнопками управления воспроизведением</string>
     <string name="widget_music_player">Музыкальный плеер</string>
+    <string name="widget_strip_player">Полоска с плеером</string>
+    <string name="widget_strip_description">Песня и кнопки в одну строку</string>
+    <string name="widget_cover_player">Обложка</string>
+    <string name="widget_cover_description">Обложка песни с кнопкой</string>
+    <string name="widget_quick_buttons">Быстрые кнопки</string>
+    <string name="widget_quick_description">Любимые, офлайн, поиск и микс</string>
+    <string name="widget_quick_liked">Любимые</string>
+    <string name="widget_quick_offline">Офлайн</string>
+    <string name="widget_quick_mix">Микс</string>
+    <string name="widget_sample_title">Полночный город</string>
+    <string name="widget_sample_artist">Анна Север</string>
+    <string name="widget_quick_mix_empty">Сначала включите или лайкните песню, тогда VibeBox соберёт микс</string>
     <string name="widget_turntable">Виниловый проигрыватель</string>
     <string name="listen_together">Listen Together</string>
     <string name="listen_together_server_url">URL сервера</string>
@@ -2616,6 +2628,8 @@
     <string name="lyrics_curated_by">(прислано %1$s)</string>
     <string name="hidden_home_items_desc">Отображать скрытых на главной странице исполнителей и подкасты и отменять их скрытие. Вручную закреплённые элементы Быстрого выбора остаются видимыми.</string>
     <string name="active_lyrics_alignment">Выравнивание текущей строки текста песни</string>
+    <string name="desktop_taskbar_player">Плеер на панели задач</string>
+    <string name="desktop_taskbar_player_desc">Когда VibeBox свёрнута, внизу на панели появляется маленький плеер. Его можно перетащить на рабочий стол</string>
     <string name="desktop_minimize_to_tray">Сворачивать в трей</string>
     <string name="desktop_minimize_to_tray_desc">При закрытии окна VibeBox будет сворачиваться в трей вместо завершения работы</string>
     <string name="desktop_tray_toggle_on_click">Показывать или скрывать при нажатии на значок в трее</string>

@@ -363,6 +363,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     description = stringResource(Res.string.desktop_minimize_to_tray_desc),
                     checked = settings.minimizeToTrayOnClose,
                 ) { settings.minimizeToTrayOnClose = it }
+                if (host.supportsTaskbarPlayer) {
+                    switch(
+                        id = "taskbarPlayer",
+                        title = stringResource(Res.string.desktop_taskbar_player),
+                        description = stringResource(Res.string.desktop_taskbar_player_desc),
+                        checked = settings.taskbarPlayerEnabled,
+                    ) { settings.taskbarPlayerEnabled = it }
+                }
                 switch(
                     id = "desktopTrayToggleOnClick",
                     title = stringResource(Res.string.desktop_tray_toggle_on_click),

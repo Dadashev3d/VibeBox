@@ -59,12 +59,13 @@ import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.widget.ExpressiveWidgetReceiver
 import com.metrolist.android.widget.MetrolistWidgetManager
-import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.widget.PlaylistWidgetReceiver
+import com.metrolist.android.widget.QuickWidgetReceiver
 import com.metrolist.android.widget.RecognizerWidgetReceiver
 import com.metrolist.android.widget.RecognizerWidgets
 import com.metrolist.android.widget.TurntableWidgetReceiver
 import com.metrolist.android.widget.WidgetThemeConfig
+import com.metrolist.android.widget.musicWidgetReceivers
 import com.metrolist.shared.BuildConfig as SharedBuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lastfm.LastFmGalleryBrowser
@@ -231,7 +232,8 @@ class App :
     private fun refreshWidgetsAfterRestore() {
         val manager = AppWidgetManager.getInstance(this) ?: return
         listOf(
-            MusicWidgetReceiver::class.java,
+            *musicWidgetReceivers.toTypedArray(),
+            QuickWidgetReceiver::class.java,
             ExpressiveWidgetReceiver::class.java,
             PlaylistWidgetReceiver::class.java,
             TurntableWidgetReceiver::class.java,

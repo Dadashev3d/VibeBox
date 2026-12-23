@@ -1249,6 +1249,10 @@ fun MetrolistApp(
                                 navigator.navigateToRoot(Screen.Library)
                             }
 
+                            IncomingDestination.Offline -> {
+                                navigator.navigateToRoot(Screen.Offline)
+                            }
+
                             IncomingDestination.Downloads -> {
                                 navigator.navigate(Screen.Downloads)
                             }
@@ -2310,6 +2314,8 @@ sealed class IncomingDestination {
 
     object Library : IncomingDestination()
 
+    object Offline : IncomingDestination()
+
     object Downloads : IncomingDestination()
 
     object CancelAllDownloads : IncomingDestination()
@@ -2414,6 +2420,10 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
 
         MainActivity.ACTION_LIBRARY -> {
             IncomingDestination.Library
+        }
+
+        MainActivity.ACTION_OFFLINE -> {
+            IncomingDestination.Offline
         }
 
         MainActivity.ACTION_PLAYLIST_IMPORT -> {

@@ -30,6 +30,7 @@ import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.abs
 
 internal data class WidgetState(
     val title: String,
@@ -42,12 +43,11 @@ internal data class WidgetState(
 )
 
 private const val ARTWORK_CORNER_FRACTION = 0.28f
-private const val MAX_WIDGET_ARTWORK_SIZE = 240
+private const val MAX_WIDGET_ARTWORK_SIZE = 300
+private const val LETTERBOX_MAX_LEVEL = 24
 private const val SHAPE_MASK_SIZE = 96
 private const val PILL_ARTWORK_WIDTH = 280
 private const val PILL_ARTWORK_HEIGHT = 152
-private const val WIDE_CARD_ARTWORK_WIDTH = 280
-private const val WIDE_CARD_ARTWORK_HEIGHT = 160
 
 private val cookie12Mask: Bitmap by lazy { createMaterialShapeMask(cookie12Polygon()) }
 private val cookie9Mask: Bitmap by lazy { createMaterialShapeMask(cookie9Polygon()) }
@@ -125,17 +125,43 @@ internal fun getPillArtworkBitmap(
     return output
 }
 
-internal fun getWideCardArtworkBitmap(bitmap: Bitmap): Bitmap {
-    val output = createBitmap(WIDE_CARD_ARTWORK_WIDTH, WIDE_CARD_ARTWORK_HEIGHT)
-    val canvas = Canvas(output)
-    val rect = RectF(0f, 0f, WIDE_CARD_ARTWORK_WIDTH.toFloat(), WIDE_CARD_ARTWORK_HEIGHT.toFloat())
-    val radius = WIDE_CARD_ARTWORK_HEIGHT * 0.24f
+/** YouTube puts 16:9 video thumbnails on a 4:3 canvas with black bars; a cover must not show them. */
+internal fun Bitmap.withoutLetterbox(): Bitmap {
+    if (abs(width * 3 - height * 4) > height * 4 / 50) return this
+    val columns = (1..15).map { width * it / 16 }
+    val isLetterboxed =
+        listOf(0.03f, 0.07f, 0.11f, 0.89f, 0.93f, 0.97f).all { position ->
+            val y = (height * position).toInt()
+            columns.all { x ->
+                val color = getPixel(x, y)
+                maxOf(Color.red(color), Color.green(color), Color.blue(color)) <= LETTERBOX_MAX_LEVEL
+            }
+        }
+    if (!isLetterboxed) return this
+    // One extra percent hides the blurred edge between the bar and the picture.
+    val bar = (height * 0.135f).toInt()
+    return Bitmap.createBitmap(this, 0, bar, width, height - bar * 2)
+}
+
+/** The middle of [bitmap] cut to the widget proportions with rounded corners. */
+internal fun getCoverBitmap(
+    bitmap: Bitmap,
+    width: Int,
+    height: Int,
+    radius: Float,
+): Bitmap {
+    val output = createBitmap(width, height)
     val paint =
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            shader = widgetArtworkShader(bitmap, WIDE_CARD_ARTWORK_WIDTH, WIDE_CARD_ARTWORK_HEIGHT)
+            shader = widgetArtworkShader(bitmap, width, height)
         }
-    canvas.drawRoundRect(rect, radius, radius, paint)
+    Canvas(output).drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, paint)
     return output
+}
+
+internal fun getCircleBitmap(bitmap: Bitmap): Bitmap {
+    val size = minOf(bitmap.width, bitmap.height, MAX_WIDGET_ARTWORK_SIZE)
+    return getCoverBitmap(bitmap, size, size, size / 2f)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

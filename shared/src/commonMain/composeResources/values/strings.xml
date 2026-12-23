@@ -3368,6 +3368,18 @@
     <string name="turntable_widget_description">Circular artwork widget with playback controls</string>
     <!-- Translators: Label for music player in the Android home-screen widget. -->
     <string name="widget_music_player">Music player</string>
+    <string name="widget_strip_player">Player strip</string>
+    <string name="widget_strip_description">Song and playback buttons in one row</string>
+    <string name="widget_cover_player">Cover</string>
+    <string name="widget_cover_description">Song cover with a play button</string>
+    <string name="widget_quick_buttons">Quick buttons</string>
+    <string name="widget_quick_description">Liked songs, offline, search and mix</string>
+    <string name="widget_quick_liked">Liked</string>
+    <string name="widget_quick_offline">Offline</string>
+    <string name="widget_quick_mix">Mix</string>
+    <string name="widget_sample_title">City at midnight</string>
+    <string name="widget_sample_artist">Anna North</string>
+    <string name="widget_quick_mix_empty">Play or like a song first, then VibeBox can make a mix</string>
     <!-- Translators: Label for the expressive pill-and-controls widget in the Android home-screen widget picker. -->
     <string name="widget_expressive_player">Expressive player</string>
     <!-- Translators: Supporting text beneath the expressive pill-and-controls widget in the Android home-screen widget picker. -->
@@ -4762,6 +4774,8 @@
     <string name="tray_hide_window">Hide window</string>
     <!-- Translators: Imperative action label for show window in the desktop system tray. -->
     <string name="tray_show_window">Show window</string>
+    <string name="desktop_taskbar_player">Player on the taskbar</string>
+    <string name="desktop_taskbar_player_desc">When VibeBox is minimized, a small player appears on the taskbar. You can drag it to the desktop</string>
     <string name="desktop_minimize_to_tray">Minimize to tray</string>
     <string name="desktop_minimize_to_tray_desc">Closing the window will minimize VibeBox to the tray instead</string>
     <string name="desktop_tray_toggle_on_click">Hide or show on tray click</string>

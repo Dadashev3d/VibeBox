@@ -541,12 +541,32 @@ class DefaultStreamResolver(
         nowMs: Long,
     ) {
         try {
+            val audioFallback = hints.wantVideo && hints.isLive != true && isSabrVideoRejected(videoId, sessionFingerprint)
+            if (audioFallback) {
+                PlaybackEventLog.warn(
+                    PlaybackEventKind.RECOVERY,
+                    "YouTube rejected the video stream of $videoId; continuing with audio only.",
+                    videoId = videoId,
+                )
+            }
             val resource =
                 currentExtractionCooldown()
                     .run {
                         try {
                             withTimeout(resolveTimeoutMs.milliseconds) {
-                                resolveUncached(videoId, hints, audioQuality, sourceSong, sessionFingerprint, key.excludedProfiles)
+                                resolveUncached(
+                                    videoId,
+                                    if (audioFallback) hints.copy(wantVideo = false) else hints,
+                                    audioQuality,
+                                    sourceSong,
+                                    sessionFingerprint,
+                                    // A caller may have excluded the tokenless client before this rejection was known.
+                                    if (audioFallback) {
+                                        key.excludedProfiles - WebPoTokenHealth.TOKENLESS_AUDIO_PROFILE
+                                    } else {
+                                        key.excludedProfiles
+                                    },
+                                )
                             }
                         } catch (error: TimeoutCancellationException) {
                             throw StreamResolveException(
@@ -573,7 +593,9 @@ class DefaultStreamResolver(
                             throw ResolutionInvalidatedException("Playback session changed during stream resolution")
                         }
                     }
+                // An audio fallback answers a video request only while the rejection lasts, so it must not be reused later.
                 if (
+                    !audioFallback &&
                     flightMap[key] === flight &&
                     (videoGenerations[videoId] ?: 0L) == flight.generation &&
                     networkGeneration == flight.networkGeneration &&
@@ -630,6 +652,33 @@ class DefaultStreamResolver(
                     if (flightMap[key] === flight) flightMap.remove(key)
                 }
             }
+        }
+    }
+
+    /**
+     * Every video-capable client streams over SABR. Once YouTube stops one of them for this video while web tokens are
+     * rejected, the others stop at the same media position, so only an audio client can play the rest.
+     */
+    private suspend fun isSabrVideoRejected(
+        videoId: String,
+        sessionFingerprint: String,
+    ): Boolean {
+        if (!WebPoTokenHealth.tokensRejected()) return false
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+        val failed =
+            stateMutex.withLock {
+                failedProfiles[FailureKey(videoId, sessionFingerprint, networkState().cacheScope())]
+                    .orEmpty()
+                    .filterValues { it > nowMs }
+                    .keys
+                    .toSet()
+            }
+        return failed.any { profileId ->
+            val manifestId = PlaybackClientCatalog.manifestIdFromProfileId(profileId)
+            PlaybackClientCatalog.manifests
+                .firstOrNull { it.id == manifestId }
+                ?.transports
+                ?.contains(PlaybackTransport.SABR) == true
         }
     }
 

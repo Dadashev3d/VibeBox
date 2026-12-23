@@ -26,18 +26,13 @@ internal class MusicWidgetRemoteViews(
                 template.copyRemoteViews().apply {
                     if (duration != null && currentPosition != null && duration > 0) {
                         when (layoutId) {
-                            R.layout.widget_music_player -> {
+                            R.layout.widget_player_big -> {
                                 setWidgetProgress(musicWidgetProgressIds, duration, currentPosition)
                                 setTextViewText(R.id.widget_time_current, formatWidgetDuration(context, currentPosition))
                                 setTextViewText(R.id.widget_time_duration, formatWidgetDuration(context, duration))
                             }
 
-                            R.layout.widget_compact_square -> {
-                                setWidgetProgress(musicWidgetProgressIds, duration, currentPosition)
-                                setTextViewText(R.id.widget_square_time, formatWidgetTimePair(context, currentPosition, duration))
-                            }
-
-                            R.layout.widget_compact -> {
+                            R.layout.widget_player_card -> {
                                 setWidgetProgress(musicWidgetProgressIds, duration, currentPosition)
                             }
                         }

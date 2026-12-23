@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
         const val ACTION_DOWNLOADS_CANCEL_ALL = "com.metrolist.music.action.DOWNLOADS_CANCEL_ALL"
         const val ACTION_LISTEN_TOGETHER = "com.metrolist.music.action.LISTEN_TOGETHER"
         const val ACTION_LIBRARY = "com.metrolist.music.action.LIBRARY"
+        const val ACTION_OFFLINE = "com.metrolist.music.action.OFFLINE"
         const val ACTION_UPDATES = "com.metrolist.music.action.UPDATES"
         const val EXTRA_UPDATE_INSTALL_ERROR = "update_install_error"
         const val EXTRA_UPDATE_INSTALL_ATTEMPT = "update_install_attempt"

@@ -6,6 +6,7 @@ import java.io.InputStream
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 
 internal enum class AudioPlayerFailureSource {
     DECODER,
@@ -63,6 +64,10 @@ class AudioPlayer(
 
     @Volatile
     private var activeSeekPosition: Long? = null
+
+    // Target of a seek whose stream failed before reaching it, so recovery continues there and not at the old position.
+    @Volatile
+    private var failedSeekPosition: Long? = null
 
     @Volatile
     private var acceptingSeeks = false
@@ -605,6 +610,7 @@ class AudioPlayer(
                 seekFailure = null
                 d.updatePlaybackSeekTarget(boundedPosition)
                 activeSeekPosition = boundedPosition
+                failedSeekPosition = null
                 pendingRendererPositionMs = null
                 pendingSeek = boundedPosition to requestVersion
                 if (seekThread?.isAlive != true) {
@@ -648,6 +654,9 @@ class AudioPlayer(
                                                 pendingRendererPositionMs = seekedPos
                                             }
                                             completedSeekVersion = requestVersion
+                                            if (d.streamFailure != null && abs(seekedPos - target) > FAILED_SEEK_TOLERANCE_MS) {
+                                                failedSeekPosition = target
+                                            }
                                             activeSeekPosition = null
                                             synchronized(ptsLock) {
                                                 anchorAudioPtsMs = null
@@ -670,6 +679,7 @@ class AudioPlayer(
                                 synchronized(seekLock) {
                                     if (decoder === d) {
                                         seekFailure = error
+                                        if (d.streamFailure != null) failedSeekPosition = activeSeekPosition
                                         activeSeekPosition = null
                                     }
                                     seekLock.notifyAll()
@@ -751,20 +761,20 @@ class AudioPlayer(
 
     /** Lock-free position read suitable for the UI thread, lyrics, and metadata observers. */
     fun getFastCurrentPosition(): Long {
-        activeSeekPosition?.let { return it }
+        (activeSeekPosition ?: failedSeekPosition)?.let { return it }
         renderer?.let { return it.getFastPlayedPositionMs().coerceAtLeast(0L) }
         return decoder?.getCurrentPosition()?.coerceAtLeast(0L) ?: 0L
     }
 
     /** Lock-free last hardware-measured position without wall-clock extrapolation, for reporting boundaries. */
     internal fun getMeasuredCurrentPosition(): Long {
-        activeSeekPosition?.let { return it }
+        (activeSeekPosition ?: failedSeekPosition)?.let { return it }
         renderer?.let { return it.getMeasuredPlayedPositionMs().coerceAtLeast(0L) }
         return decoder?.getCurrentPosition()?.coerceAtLeast(0L) ?: 0L
     }
 
     fun getCurrentPosition(): Long {
-        activeSeekPosition?.let { return it }
+        (activeSeekPosition ?: failedSeekPosition)?.let { return it }
         renderer?.let {
             val position = it.getPlayedPositionMs().coerceAtLeast(0L)
             (decoder?.inputStream as? PlaybackPositionInput)?.updatePlaybackPosition(position)
@@ -876,6 +886,7 @@ class AudioPlayer(
                 startGeneration++
                 seekRequestVersion++
                 activeSeekPosition = null
+                failedSeekPosition = null
                 pendingRendererPositionMs = null
                 seekThread?.also { it.interrupt() }
             }
@@ -927,6 +938,7 @@ class AudioPlayer(
             if (seekThread === activeSeek) seekThread = null
             isSeeking = false
             activeSeekPosition = null
+            failedSeekPosition = null
             seekFailure = null
             seekLock.notifyAll()
         }
@@ -949,6 +961,7 @@ class AudioPlayer(
 }
 
 private const val DEFAULT_PREBUFFER_FRAMES = 3
+private const val FAILED_SEEK_TOLERANCE_MS = 5_000L
 
 internal fun awaitAudioDrain(
     timeoutMs: Long,

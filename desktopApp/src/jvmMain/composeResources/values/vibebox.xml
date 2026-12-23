@@ -34,4 +34,5 @@
     <string name="greeting_day">Good afternoon</string>
     <string name="greeting_evening">Good evening</string>
     <string name="greeting_night">Good night</string>
+    <string name="taskbar_player_open">Open VibeBox</string>
 </resources>

@@ -34,4 +34,5 @@
     <string name="greeting_day">Добрый день</string>
     <string name="greeting_evening">Добрый вечер</string>
     <string name="greeting_night">Доброй ночи</string>
+    <string name="taskbar_player_open">Развернуть VibeBox</string>
 </resources>

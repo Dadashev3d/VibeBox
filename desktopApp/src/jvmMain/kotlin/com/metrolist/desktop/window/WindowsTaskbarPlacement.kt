@@ -1,0 +1,217 @@
+package com.metrolist.desktop.window
+
+import com.metrolist.desktop.window.jna.User32Extend
+import com.sun.jna.Library
+import com.sun.jna.Native
+import com.sun.jna.Pointer
+import com.sun.jna.platform.win32.WinDef.DWORD
+import com.sun.jna.platform.win32.WinDef.HWND
+import com.sun.jna.platform.win32.WinDef.POINT
+import com.sun.jna.platform.win32.WinDef.RECT
+import com.sun.jna.platform.win32.WinUser
+import com.sun.jna.ptr.IntByReference
+import java.awt.Point
+import java.awt.Rectangle
+import kotlin.math.roundToInt
+
+/** The taskbar of the main screen, in physical pixels. */
+internal data class WindowsTaskbar(
+    val handle: HWND,
+    val bounds: Rectangle,
+    val screen: Rectangle,
+    /** Where the icons near the clock begin. */
+    val trayLeft: Int?,
+    val scale: Float,
+) {
+    val isHorizontal: Boolean get() = bounds.width > bounds.height
+
+    /** An auto-hidden taskbar slides out and leaves a line of a few pixels. */
+    val isOnScreen: Boolean get() = bounds.intersection(screen).height > bounds.height / 2
+}
+
+/** What VibeBox needs from Windows to keep a small window of its own over the taskbar. */
+internal object WindowsTaskbarPlacement {
+    private const val GW_HWNDPREV = 3L
+    private const val WS_EX_TOOLWINDOW = 0x00000080
+    private const val WS_EX_APPWINDOW = 0x00040000
+    private const val WS_EX_NOACTIVATE = 0x08000000
+    private const val DWMWA_WINDOW_CORNER_PREFERENCE = 33
+    private const val DWMWA_BORDER_COLOR = 34
+    private const val DWMWCP_ROUND = 2
+    private const val MAX_WINDOWS_ABOVE = 400
+    private const val KEEP_IN_PLACE = WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or WinUser.SWP_NOACTIVATE
+    private val topmost = HWND(Pointer.createConstant(-1L))
+
+    /** The desktop itself, Start, search and the task switcher: they fill the screen but are not a film or a game. */
+    private val desktopClasses =
+        setOf(
+            "Progman",
+            "WorkerW",
+            "Shell_TrayWnd",
+            "Shell_SecondaryTrayWnd",
+            "Windows.UI.Core.CoreWindow",
+            "XamlExplorerHostIslandWindow",
+            "MultitaskingViewFrame",
+            "ForegroundStaging",
+        )
+
+    private interface Dwm : Library {
+        @Suppress("FunctionName")
+        fun DwmSetWindowAttribute(
+            hwnd: HWND,
+            attribute: Int,
+            value: IntByReference,
+            size: Int,
+        ): Int
+    }
+
+    private val user32 get() = User32Extend.instance
+    private val dwm by lazy { runCatching { Native.load("dwmapi", Dwm::class.java) }.getOrNull() }
+
+    fun taskbar(): WindowsTaskbar? {
+        val api = user32 ?: return null
+        val handle = api.FindWindow("Shell_TrayWnd", null) ?: return null
+        val bounds = bounds(handle)?.takeIf { it.width > 0 && it.height > 0 } ?: return null
+        val tray = api.FindWindowEx(handle, null, "TrayNotifyWnd", null)?.let(::bounds)
+        return WindowsTaskbar(
+            handle = handle,
+            bounds = bounds,
+            screen = screenOf(handle) ?: return null,
+            trayLeft = tray?.x?.takeIf { it > bounds.x + bounds.width / 2 },
+            scale = scaleOf(handle),
+        )
+    }
+
+    fun bounds(handle: HWND): Rectangle? {
+        val rect = RECT()
+        if (user32?.GetWindowRect(handle, rect) != true) return null
+        return rect.toRectangle()
+    }
+
+    fun scaleOf(handle: HWND): Float = (user32?.GetDpiForWindow(handle)?.toInt()?.takeIf { it > 0 } ?: 96) / 96f
+
+    fun screenOf(handle: HWND): Rectangle? = monitorArea(user32?.MonitorFromWindow(handle, WinUser.MONITOR_DEFAULTTONEAREST), work = false)
+
+    /** The part of the screen under [area] that is not covered by the taskbar. */
+    fun workAreaAt(area: Rectangle): Rectangle? {
+        val rect =
+            RECT().apply {
+                left = area.x
+                top = area.y
+                right = area.x + area.width
+                bottom = area.y + area.height
+            }
+        return monitorArea(user32?.MonitorFromRect(rect, WinUser.MONITOR_DEFAULTTONEAREST), work = true)
+    }
+
+    fun cursor(): Point? {
+        val point = POINT()
+        return if (user32?.GetCursorPos(point) == true) Point(point.x, point.y) else null
+    }
+
+    /** A game, a film or a presentation that takes the whole [screen]. */
+    fun isScreenTaken(screen: Rectangle): Boolean {
+        val api = user32 ?: return false
+        val active = api.GetForegroundWindow() ?: return false
+        val area = bounds(active) ?: return false
+        if (!area.contains(screen)) return false
+        val name = CharArray(64)
+        val length = api.GetClassName(active, name, name.size)
+        return String(name, 0, length.coerceAtLeast(0)) !in desktopClasses
+    }
+
+    /** No button on the taskbar, no place in Alt+Tab, no focus taken from other programs, round corners. */
+    fun prepare(
+        handle: HWND,
+        borderRgb: Int,
+    ) {
+        val api = user32 ?: return
+        val style = api.GetWindowLong(handle, WinUser.GWL_EXSTYLE)
+        api.SetWindowLong(handle, WinUser.GWL_EXSTYLE, (style or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE) and WS_EX_APPWINDOW.inv())
+        api.SetWindowPos(handle, topmost, 0, 0, 0, 0, KEEP_IN_PLACE or WinUser.SWP_FRAMECHANGED)
+        // Windows 10 does not know these attributes and keeps the corners square.
+        dwm?.DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, IntByReference(DWMWCP_ROUND), Int.SIZE_BYTES)
+        val bgr = (borderRgb and 0xFF shl 16) or (borderRgb and 0xFF00) or (borderRgb shr 16 and 0xFF)
+        dwm?.DwmSetWindowAttribute(handle, DWMWA_BORDER_COLOR, IntByReference(bgr), Int.SIZE_BYTES)
+    }
+
+    fun move(
+        handle: HWND,
+        area: Rectangle,
+    ) {
+        if (bounds(handle) == area) return
+        user32?.SetWindowPos(handle, topmost, area.x, area.y, area.width, area.height, WinUser.SWP_NOACTIVATE)
+    }
+
+    /** A click on the taskbar lifts it over every other window, so the player has to come back on top. */
+    fun keepAbove(
+        handle: HWND,
+        taskbar: HWND,
+    ): Boolean {
+        val api = user32 ?: return false
+        var above = api.GetWindow(handle, DWORD(GW_HWNDPREV))
+        repeat(MAX_WINDOWS_ABOVE) {
+            val current = above ?: return false
+            if (current == taskbar) {
+                api.SetWindowPos(handle, topmost, 0, 0, 0, 0, KEEP_IN_PLACE)
+                return true
+            }
+            above = api.GetWindow(current, DWORD(GW_HWNDPREV))
+        }
+        return false
+    }
+
+    private fun monitorArea(
+        monitor: WinUser.HMONITOR?,
+        work: Boolean,
+    ): Rectangle? {
+        val info = WinUser.MONITORINFO()
+        if (monitor == null || user32?.GetMonitorInfo(monitor, info)?.booleanValue() != true) return null
+        return (if (work) info.rcWork else info.rcMonitor).toRectangle()
+    }
+}
+
+/** Where the small player stands: on the taskbar or free on the desktop. All numbers are physical pixels. */
+internal object TaskbarPlayerLayout {
+    private const val DOCK_WIDTH = 262
+    private const val DOCK_HEIGHT = 40
+    private const val FREE_WIDTH = 300
+    private const val FREE_HEIGHT = 132
+    private const val EDGE = 10
+    private const val GAP = 4
+
+    /** [offset] is the distance from the left end of the taskbar in dp, or null for the usual place before the clock. */
+    fun docked(
+        taskbar: WindowsTaskbar,
+        offset: Int?,
+    ): Rectangle {
+        val scale = taskbar.scale
+        val bar = taskbar.bounds
+        val width = (DOCK_WIDTH * scale).roundToInt()
+        val height = minOf((DOCK_HEIGHT * scale).roundToInt(), bar.height - (GAP * scale).roundToInt())
+        val edge = (EDGE * scale).roundToInt()
+        val end = taskbar.trayLeft ?: (bar.x + bar.width)
+        val wanted = if (offset == null) end - width - edge else bar.x + (offset * scale).roundToInt()
+        val left = wanted.coerceIn(bar.x, maxOf(bar.x, bar.x + bar.width - width))
+        return Rectangle(left, bar.y + (bar.height - height) / 2, width, height)
+    }
+
+    fun offset(
+        taskbar: WindowsTaskbar,
+        area: Rectangle,
+    ): Int = ((area.x - taskbar.bounds.x) / taskbar.scale).roundToInt()
+
+    fun free(
+        left: Int,
+        top: Int,
+        scale: Float,
+        workArea: Rectangle?,
+    ): Rectangle {
+        val area = Rectangle(left, top, (FREE_WIDTH * scale).roundToInt(), (FREE_HEIGHT * scale).roundToInt())
+        if (workArea == null) return area
+        val gap = (GAP * scale).roundToInt()
+        area.x = left.coerceIn(workArea.x + gap, maxOf(workArea.x + gap, workArea.x + workArea.width - area.width - gap))
+        area.y = top.coerceIn(workArea.y + gap, maxOf(workArea.y + gap, workArea.y + workArea.height - area.height - gap))
+        return area
+    }
+}

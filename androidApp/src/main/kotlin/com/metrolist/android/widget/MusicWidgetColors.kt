@@ -14,15 +14,43 @@ import android.widget.RemoteViews
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import com.metrolist.android.ui.theme.MuzykaColorScheme
+import com.metrolist.android.ui.theme.MuzykaColors
 import com.metrolist.android.ui.theme.systemDynamicColorScheme
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.ThemePaletteStyle
+import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.orIfIllegible
 import com.metrolist.shared.ui.theme.pureBlack
 import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import com.metrolist.shared.ui.theme.shouldUseSystemDynamicColors
 import com.metrolist.shared.ui.theme.themeColorScheme
+
+/** The day version of the VibeBox palette, for widgets on a light home screen. */
+private val MuzykaWidgetLightScheme: ColorScheme =
+    MuzykaColorScheme.copy(
+        primary = Color(0xFFBA7517),
+        onPrimary = Color.White,
+        primaryContainer = Color(0xFFFFE3AC),
+        onPrimaryContainer = MuzykaColors.OnAmber,
+        secondaryContainer = Color(0xFFDDE9EA),
+        onSecondaryContainer = Color(0xFF13242B),
+        tertiary = Color(0xFF2F6A6C),
+        onTertiary = Color.White,
+        tertiaryContainer = Color(0xFFCFE6E6),
+        onTertiaryContainer = Color(0xFF13242B),
+        surface = Color(0xFFF7FAFA),
+        onSurface = Color(0xFF13242B),
+        surfaceVariant = Color(0xFFDDE9EA),
+        onSurfaceVariant = Color(0xFF4C626A),
+        surfaceContainerLow = Color(0xFFF7FAFA),
+        surfaceContainer = Color(0xFFEDF3F4),
+        surfaceContainerHigh = Color(0xFFE5EEEF),
+        surfaceContainerHighest = Color(0xFFDDE9EA),
+        outline = Color(0xFF6E868F),
+        outlineVariant = Color(0xFFC3D3D7),
+    )
 
 internal data class WidgetColorSchemes(
     val light: ColorScheme,
@@ -69,10 +97,22 @@ internal fun resolveWidgetColorSchemes(
         }
     val songArtworkColorsEnabled = config.materialYouEnabled && config.dynamicTheme
     val effectiveArtworkSeed = artworkSeed.takeIf { songArtworkColorsEnabled }
+    val chosenSeed =
+        resolveThemeSeedColor(
+            materialYouEnabled = config.materialYouEnabled,
+            songArtworkColorsEnabled = false,
+            selectedThemeColor = config.selectedThemeColor,
+            artworkSeedColor = null,
+        )
+    val usesAppPalette = !config.materialYouEnabled && chosenSeed == DefaultThemeColor
 
     fun buildScheme(isDark: Boolean): ColorScheme {
         val base =
             when {
+                usesAppPalette -> {
+                    if (isDark) MuzykaColorScheme else MuzykaWidgetLightScheme
+                }
+
                 effectiveArtworkSeed != null -> {
                     themeColorScheme(
                         seedColor = effectiveArtworkSeed,
@@ -95,14 +135,7 @@ internal fun resolveWidgetColorSchemes(
                 }
 
                 else -> {
-                    val seed =
-                        resolveThemeSeedColor(
-                            materialYouEnabled = config.materialYouEnabled,
-                            songArtworkColorsEnabled = false,
-                            selectedThemeColor = config.selectedThemeColor,
-                            artworkSeedColor = null,
-                        )
-                    themeColorScheme(seed, isDark, config.paletteStyle, contrast)
+                    themeColorScheme(chosenSeed, isDark, config.paletteStyle, contrast)
                 }
             }
         val pureBlack =
@@ -111,22 +144,23 @@ internal fun resolveWidgetColorSchemes(
         return if (pureBlack) base.pureBlack() else base
     }
 
-    return when (config.themeMode) {
-        ThemeMode.LIGHT -> {
-            val light = buildScheme(isDark = false)
-            WidgetColorSchemes(light = light, dark = light)
-        }
-
-        ThemeMode.DARK, ThemeMode.PURE_BLACK -> {
-            val dark = buildScheme(isDark = true)
-            WidgetColorSchemes(light = dark, dark = dark)
-        }
-
-        ThemeMode.AUTO -> {
+    return when {
+        // The app is dark by default, but a widget lives on the home screen and follows the phone.
+        config.themeMode == ThemeMode.AUTO || (config.themeMode == ThemeMode.DARK && usesAppPalette) -> {
             WidgetColorSchemes(
                 light = buildScheme(isDark = false),
                 dark = buildScheme(isDark = true),
             )
+        }
+
+        config.themeMode == ThemeMode.LIGHT -> {
+            val light = buildScheme(isDark = false)
+            WidgetColorSchemes(light = light, dark = light)
+        }
+
+        else -> {
+            val dark = buildScheme(isDark = true)
+            WidgetColorSchemes(light = dark, dark = dark)
         }
     }
 }
@@ -184,15 +218,23 @@ internal fun RemoteViews.setWidgetProgressTint(
         fun tint(role: (ColorScheme) -> Color) =
             ColorStateList.valueOf(role(schemes.light).toArgb()) to ColorStateList.valueOf(role(schemes.dark).toArgb())
         tint { it.primary }.let { (light, dark) -> setColorStateList(ids.bar, "setProgressTintList", light, dark) }
-        tint { it.secondaryContainer }.let { (light, dark) ->
+        tint { it.outlineVariant }.let { (light, dark) ->
             setColorStateList(ids.bar, "setProgressBackgroundTintList", light, dark)
         }
     } else {
         // Stop is a separate view so the track color filter does not wash out the end dot.
-        setWidgetTint(context, ids.track, schemes) { it.secondaryContainer }
+        setWidgetTint(context, ids.track, schemes) { it.outlineVariant }
         setWidgetTint(context, ids.fill, schemes) { it.primary }
         setWidgetTint(context, ids.stop, schemes) { it.primary }
     }
 }
 
-internal fun widgetSurfaceRole(scheme: ColorScheme): Color = if (scheme.surface == Color.Black) Color.Black else scheme.surfaceContainer
+internal fun widgetSurfaceRole(scheme: ColorScheme): Color =
+    if (scheme.surface == Color.Black) Color.Black else scheme.surfaceContainerLow
+
+/** The play button is amber in both VibeBox themes, while the light theme needs a darker amber for thin lines. */
+internal fun widgetButtonRole(scheme: ColorScheme): Color =
+    if (scheme.primaryFixed == MuzykaColors.Amber) MuzykaColors.Amber else scheme.primary
+
+internal fun widgetOnButtonRole(scheme: ColorScheme): Color =
+    if (scheme.primaryFixed == MuzykaColors.Amber) MuzykaColors.OnAmber else scheme.onPrimary

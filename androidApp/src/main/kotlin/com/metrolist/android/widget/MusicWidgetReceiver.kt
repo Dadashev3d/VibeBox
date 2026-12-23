@@ -8,6 +8,7 @@ package com.metrolist.android.widget
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -19,7 +20,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import timber.log.Timber
 
-class MusicWidgetReceiver :
+open class MusicWidgetReceiver :
     AppWidgetProvider(),
     KoinComponent {
     private val widgetManager: MetrolistWidgetManager by inject()
@@ -64,6 +65,20 @@ class MusicWidgetReceiver :
         const val ACTION_UPDATE_WIDGET = "com.metrolist.music.widget.UPDATE_WIDGET"
     }
 }
+
+/** The same player added to the home screen as one row. */
+class MusicStripWidgetReceiver : MusicWidgetReceiver()
+
+/** The same player added to the home screen as a square cover. */
+class MusicCoverWidgetReceiver : MusicWidgetReceiver()
+
+internal val musicWidgetReceivers =
+    listOf(MusicWidgetReceiver::class.java, MusicStripWidgetReceiver::class.java, MusicCoverWidgetReceiver::class.java)
+
+internal fun musicWidgetIds(
+    context: Context,
+    manager: AppWidgetManager,
+): IntArray = musicWidgetReceivers.flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }.toIntArray()
 
 /** Asks the running service for a fresh snapshot, or draws the idle state when playback is stopped. */
 internal fun BroadcastReceiver.refreshPlayerWidgets(
