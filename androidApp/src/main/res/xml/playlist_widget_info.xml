@@ -13,5 +13,7 @@
     android:previewLayout="@layout/widget_playlist_compact"
     android:initialLayout="@layout/widget_playlist_compact"
     android:description="@string/widget_playlists_description"
+    android:configure="com.metrolist.android.widget.WidgetStyleActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen"
     android:resizeMode="horizontal|vertical" />

@@ -32,6 +32,8 @@ internal data class WindowsTaskbar(
 /** What VibeBox needs from Windows to keep a small window of its own over the taskbar. */
 internal object WindowsTaskbarPlacement {
     private const val GW_HWNDPREV = 3L
+    private const val GW_OWNER = 4L
+    private const val GWLP_HWNDPARENT = -8
     private const val WS_EX_TOOLWINDOW = 0x00000080
     private const val WS_EX_APPWINDOW = 0x00040000
     private const val WS_EX_NOACTIVATE = 0x08000000
@@ -143,6 +145,23 @@ internal object WindowsTaskbarPlacement {
         user32?.SetWindowPos(handle, topmost, area.x, area.y, area.width, area.height, WinUser.SWP_NOACTIVATE)
     }
 
+    /**
+     * Makes the player a window of the taskbar, or its own again when [taskbar] is null. Windows keeps such a window above the
+     * taskbar in the same step that lifts the taskbar. Coming back on top afterwards is always late, and the icons blink through.
+     */
+    fun belongTo(
+        handle: HWND,
+        taskbar: HWND?,
+    ) {
+        val api = user32 ?: return
+        if (api.GetWindow(handle, DWORD(GW_OWNER)) == taskbar) return
+        api.SetWindowLongPtr(handle, GWLP_HWNDPARENT, taskbar?.pointer)
+        api.SetWindowPos(handle, topmost, 0, 0, 0, 0, KEEP_IN_PLACE)
+    }
+
+    /** Explorer takes the windows of its taskbar along when it closes or starts anew. */
+    fun exists(handle: HWND): Boolean = user32?.IsWindow(handle) != false
+
     /** A click on the taskbar lifts it over every other window, so the player has to come back on top. */
     fun keepAbove(
         handle: HWND,
@@ -171,14 +190,23 @@ internal object WindowsTaskbarPlacement {
     }
 }
 
-/** Where the small player stands: on the taskbar or free on the desktop. All numbers are physical pixels. */
+/** What the small player is fastened to. */
+internal enum class PlayerDock { TASKBAR, TOP, LEFT, RIGHT, FREE }
+
+/** Where the small player stands: on the taskbar, at an edge of the screen or free on the desktop. All numbers are physical pixels. */
 internal object TaskbarPlayerLayout {
-    private const val DOCK_WIDTH = 262
+    private const val DOCK_WIDTH = 290
     private const val DOCK_HEIGHT = 40
+    private const val SIDE_WIDTH = 48
+    private const val SIDE_HEIGHT = 206
     private const val FREE_WIDTH = 300
     private const val FREE_HEIGHT = 132
     private const val EDGE = 10
     private const val GAP = 4
+
+    /** The pointer this close to an edge, or this much of the player pushed over it, fastens the player there. */
+    private const val POINTER_SNAP = 20
+    private const val BODY_SNAP = 56
 
     /** [offset] is the distance from the left end of the taskbar in dp, or null for the usual place before the clock. */
     fun docked(
@@ -192,7 +220,9 @@ internal object TaskbarPlayerLayout {
         val edge = (EDGE * scale).roundToInt()
         val end = taskbar.trayLeft ?: (bar.x + bar.width)
         val wanted = if (offset == null) end - width - edge else bar.x + (offset * scale).roundToInt()
-        val left = wanted.coerceIn(bar.x, maxOf(bar.x, bar.x + bar.width - width))
+        // Right before the clock is a usual place, the player does not lie on the icons there by a few pixels.
+        val fitted = if (wanted < end - width / 2 && wanted + width > end) end - width else wanted
+        val left = fitted.coerceIn(bar.x, maxOf(bar.x, bar.x + bar.width - width))
         return Rectangle(left, bar.y + (bar.height - height) / 2, width, height)
     }
 
@@ -200,6 +230,53 @@ internal object TaskbarPlayerLayout {
         taskbar: WindowsTaskbar,
         area: Rectangle,
     ): Int = ((area.x - taskbar.bounds.x) / taskbar.scale).roundToInt()
+
+    /** The player at the [dock] edge of the screen. [left] and [top] choose the place along the edge. */
+    fun atEdge(
+        dock: PlayerDock,
+        left: Int,
+        top: Int,
+        scale: Float,
+        workArea: Rectangle,
+    ): Rectangle {
+        val upright = dock != PlayerDock.TOP
+        val width = ((if (upright) SIDE_WIDTH else DOCK_WIDTH) * scale).roundToInt()
+        val height = ((if (upright) SIDE_HEIGHT else DOCK_HEIGHT) * scale).roundToInt()
+        val gap = (GAP * scale).roundToInt()
+        val lastLeft = workArea.x + workArea.width - width - gap
+        val x =
+            when (dock) {
+                PlayerDock.LEFT -> workArea.x + gap
+                PlayerDock.RIGHT -> lastLeft
+                else -> left.coerceIn(workArea.x + gap, maxOf(workArea.x + gap, lastLeft))
+            }
+        val y = if (upright) top.coerceIn(workArea.y + gap, maxOf(workArea.y + gap, workArea.y + workArea.height - height - gap)) else workArea.y + gap
+        return Rectangle(x, y, width, height)
+    }
+
+    /** The edge the player is pulled to while its free form would stand at [left], [top] with the pointer at [cursor]. */
+    fun edgeAt(
+        cursor: Point,
+        left: Int,
+        top: Int,
+        scale: Float,
+        workArea: Rectangle,
+    ): PlayerDock {
+        val size = free(0, 0, scale, null)
+        val right = workArea.x + workArea.width
+        val pointer = POINTER_SNAP * scale
+        val body = BODY_SNAP * scale
+
+        fun pull(
+            distance: Int,
+            outside: Int,
+        ) = maxOf(1 - distance / pointer, outside / body - 1)
+        return listOf(
+            PlayerDock.LEFT to pull(cursor.x - workArea.x, workArea.x - left),
+            PlayerDock.RIGHT to pull(right - 1 - cursor.x, left + size.width - right),
+            PlayerDock.TOP to pull(cursor.y - workArea.y, workArea.y - top),
+        ).filter { it.second > 0f }.maxByOrNull { it.second }?.first ?: PlayerDock.FREE
+    }
 
     fun free(
         left: Int,

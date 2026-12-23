@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -38,6 +39,7 @@ import com.metrolist.shared.generated.resources.muzyka_login_google
 import com.metrolist.shared.generated.resources.muzyka_login_skip
 import com.metrolist.shared.generated.resources.muzyka_login_title
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 
 /** Language names stay in their own language so anyone can find theirs. */
@@ -80,13 +82,13 @@ internal fun WelcomeScreen(onComplete: (OnboardingDestination) -> Unit) {
             Spacer(Modifier.height(4.dp))
             Button(
                 onClick = { onComplete(OnboardingDestination.LOGIN) },
-                modifier = Modifier.fillMaxWidth().height(54.dp),
+                modifier = Modifier.fillMaxWidth().height(54.dp).tvFocusHighlight(CircleShape),
             ) {
                 Text(stringResource(Res.string.muzyka_login_google), fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
             TextButton(
                 onClick = { onComplete(OnboardingDestination.HOME) },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp).tvFocusHighlight(CircleShape),
             ) {
                 Text(
                     stringResource(Res.string.muzyka_login_skip),
@@ -106,6 +108,7 @@ private fun LanguageSwitch() {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         languages.forEachIndexed { index, (tag, name) ->
             SegmentedButton(
+                modifier = Modifier.tvFocusHighlight(SegmentedButtonDefaults.itemShape(index, languages.size)),
                 selected = tag == current,
                 onClick = {
                     if (tag != current) {

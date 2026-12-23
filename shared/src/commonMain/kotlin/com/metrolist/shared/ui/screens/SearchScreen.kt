@@ -472,7 +472,7 @@ fun SearchBar(
                                     } else {
                                         false
                                     }
-                                },
+                                }.padding(horizontal = if (isTv) 12.dp else 0.dp),
                         keyboardOptions = KeyboardOptions(showKeyboardOnFocus = !isTv || tvKeyboardRequested),
                         textStyle =
                             MaterialTheme.typography.bodyMedium.copy(

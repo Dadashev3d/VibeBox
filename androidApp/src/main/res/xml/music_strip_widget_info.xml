@@ -13,5 +13,7 @@
     android:previewImage="@drawable/widget_player_strip_preview"
     android:initialLayout="@layout/widget_player_strip"
     android:description="@string/widget_strip_description"
+    android:configure="com.metrolist.android.widget.WidgetStyleActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen"
     android:resizeMode="horizontal|vertical" />

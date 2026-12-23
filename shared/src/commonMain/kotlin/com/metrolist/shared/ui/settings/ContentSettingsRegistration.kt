@@ -292,13 +292,6 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
             ) {
                 settings.showUploadedPlaylist = it
             }
-            switch(
-                "showCached",
-                stringResource(Res.string.appearance_show_cached_playlist),
-                checked = settings.showCachedPlaylist,
-            ) {
-                settings.showCachedPlaylist = it
-            }
         }
         if (host.homeSections.isNotEmpty()) {
             group(

@@ -53,6 +53,7 @@ import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.displayNames
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
@@ -82,7 +83,7 @@ internal fun HomeContinueCard(
             Modifier
                 .padding(horizontal = SidePadding, vertical = 8.dp)
                 .fillMaxWidth()
-                .height(214.dp)
+                .height(if (LocalIsTv.current) 150.dp else 214.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .clickable(onClick = onClick),
     ) {

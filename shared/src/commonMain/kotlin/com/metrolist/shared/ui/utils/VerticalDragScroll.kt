@@ -7,6 +7,9 @@ import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListDefaults
 import androidx.compose.foundation.lazy.LazyListScope
@@ -23,7 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.utils.isDesktop
 
 @Composable
@@ -52,6 +58,19 @@ fun Modifier.verticalScrollWithDrag(
             .verticalScroll(state, enabled, resolvedFlingBehavior, reverseScrolling)
     }
 
+// Remote focus skips a list whose bounds start behind the top bar, so on TV the list itself starts below the bar.
+@Composable
+private fun remoteFocusPadding(contentPadding: PaddingValues): Pair<Dp, PaddingValues> {
+    if (!LocalIsTv.current) return 0.dp to contentPadding
+    val direction = LocalLayoutDirection.current
+    return contentPadding.calculateTopPadding() to
+        PaddingValues(
+            start = contentPadding.calculateStartPadding(direction),
+            end = contentPadding.calculateEndPadding(direction),
+            bottom = contentPadding.calculateBottomPadding(),
+        )
+}
+
 @Composable
 fun DragScrollableColumn(
     modifier: Modifier = Modifier,
@@ -64,11 +83,12 @@ fun DragScrollableColumn(
     content: LazyListScope.() -> Unit,
 ) {
     val flingBehavior = ScrollableDefaults.flingBehavior()
+    val (top, padding) = remoteFocusPadding(contentPadding)
     LazyColumn(
-        modifier = modifier.verticalMouseDragScroll(state, userScrollEnabled, flingBehavior),
+        modifier = modifier.padding(top = top).verticalMouseDragScroll(state, userScrollEnabled, flingBehavior),
         state = state,
         flingBehavior = flingBehavior,
-        contentPadding = contentPadding,
+        contentPadding = padding,
         verticalArrangement = verticalArrangement,
         horizontalAlignment = horizontalAlignment,
         userScrollEnabled = userScrollEnabled,
@@ -89,12 +109,13 @@ fun DragScrollableGrid(
     content: LazyGridScope.() -> Unit,
 ) {
     val flingBehavior = ScrollableDefaults.flingBehavior()
+    val (top, padding) = remoteFocusPadding(contentPadding)
     LazyVerticalGrid(
         columns = columns,
-        modifier = modifier.verticalMouseDragScroll(state, userScrollEnabled, flingBehavior),
+        modifier = modifier.padding(top = top).verticalMouseDragScroll(state, userScrollEnabled, flingBehavior),
         state = state,
         flingBehavior = flingBehavior,
-        contentPadding = contentPadding,
+        contentPadding = padding,
         verticalArrangement = verticalArrangement,
         horizontalArrangement = horizontalArrangement,
         userScrollEnabled = userScrollEnabled,

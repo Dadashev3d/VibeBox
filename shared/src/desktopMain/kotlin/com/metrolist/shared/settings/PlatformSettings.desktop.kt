@@ -575,7 +575,7 @@ private fun migrateLegacyPreferences(
     if (PortableMode.directory != null || publicProperties.getProperty(AUTO_CACHE_DEFAULT_MIGRATION).toBoolean()) return
     publicProperties.setProperty(LEGACY_SECRET_CLEANUP_V2, true.toString())
     publicProperties.setProperty(LEGACY_PREFERENCES_MIGRATED, true.toString())
-    publicProperties.setProperty("songCacheEnabled", true.toString())
+    publicProperties.setProperty("songCacheEnabled", false.toString())
     publicProperties.setProperty(AUTO_CACHE_DEFAULT_MIGRATION, true.toString())
     atomicStore(settingsFile, publicProperties, "VibeBox desktop settings", deferAccessDenied = true)
 }

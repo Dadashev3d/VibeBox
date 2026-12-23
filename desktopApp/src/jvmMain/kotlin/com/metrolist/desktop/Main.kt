@@ -1369,11 +1369,13 @@ private fun runDesktopApp(args: Array<String>) {
             applicationScope.launch(Dispatchers.Default) { DesktopDeviceConnect.manager.restoreIfEnabled(Unit) }
         }
 
+        Settings.shared.songCacheEnabled = false
         backendReady = true
         startup.appFrame.await()
         DesktopAutomaticBackupScheduler.start(applicationScope)
         applicationScope.launch(Dispatchers.IO) {
             try {
+                SongCacheManager.clearCache()
                 SongCacheManager.reconcileStorage()
             } catch (error: CancellationException) {
                 throw error

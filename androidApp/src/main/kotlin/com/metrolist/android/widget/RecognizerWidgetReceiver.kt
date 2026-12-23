@@ -97,9 +97,10 @@ object RecognizerWidgets : KoinComponent {
                 } else {
                     null
                 }
-            val schemes = resolveWidgetColorSchemes(context, artworkSeed, config)
+            val appSchemes = resolveWidgetColorSchemes(context, artworkSeed, config)
             val shapedArtwork = rawArtwork?.let(::getCookie9Bitmap)
             widgetIds.forEach { widgetId ->
+                val schemes = appSchemes.forWidget(context, widgetId)
                 val minWidth = appWidgetManager.getAppWidgetOptions(widgetId).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
                 val compact = minWidth in 1 until TINY_MAX_WIDTH_DP
                 val views =
@@ -111,7 +112,7 @@ object RecognizerWidgets : KoinComponent {
                             bindDetails(context, it, status, artwork, schemes)
                         }
                     }
-                views.setWidgetTint(context, R.id.widget_recognizer_surface_background, schemes, ::widgetSurfaceRole)
+                views.setWidgetSurface(context, R.id.widget_recognizer_surface_background, schemes)
                 bindMic(context, views, status, compact, schemes)
                 appWidgetManager.updateAppWidget(widgetId, views)
             }

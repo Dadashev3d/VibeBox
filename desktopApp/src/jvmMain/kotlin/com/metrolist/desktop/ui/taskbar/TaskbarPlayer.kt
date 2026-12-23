@@ -26,7 +26,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,6 +68,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.AsyncImage
 import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.desktop.utils.ComposeTrayManager
+import com.metrolist.desktop.window.PlayerDock
 import com.metrolist.desktop.window.TaskbarPlayerLayout
 import com.metrolist.desktop.window.WindowVisibility
 import com.metrolist.desktop.window.WindowsTaskbarButton
@@ -92,17 +95,24 @@ import com.metrolist.desktop.generated.resources.Res as VibeBoxRes
 
 /**
  * The small player that takes over while VibeBox is minimized. It stands on the taskbar and can be dragged
- * to the desktop, where it grows. Windows 11 lets nobody into the taskbar itself, so this is a window over it.
+ * to another edge of the screen or to the desktop, where it grows. Windows 11 lets nobody into the taskbar itself, so this is a window over it.
  */
 @Composable
 fun TaskbarPlayerWindow(programMinimized: Boolean) {
     if (!OsUtil.isWindows || !programMinimized || !Settings.shared.taskbarPlayerEnabled) return
     if (PlayerState.showMiniplayer || PlayerState.currentTrack == null) return
 
+    // Explorer starting anew takes the window of the player along, then the player gets another one.
+    var attempt by remember { mutableIntStateOf(0) }
+    key(attempt) { TaskbarPlayerWindow(onLost = { attempt++ }) }
+}
+
+@Composable
+private fun TaskbarPlayerWindow(onLost: () -> Unit) {
     val placement = remember { TaskbarPlayerPlacement() }
     val state =
         remember {
-            WindowState(position = WindowPosition.Absolute(0.dp, 0.dp), size = DpSize(262.dp, 40.dp))
+            WindowState(position = WindowPosition.Absolute(0.dp, 0.dp), size = DpSize(290.dp, 40.dp))
         }
     Window(
         onCloseRequest = {},
@@ -119,10 +129,8 @@ fun TaskbarPlayerWindow(programMinimized: Boolean) {
             val colors = MaterialTheme.colorScheme
             LaunchedEffect(window) {
                 placement.attach(window, colors.outlineVariant.toArgb())
-                while (true) {
-                    placement.refresh()
-                    delay(if (placement.docked) DOCK_CHECK else FREE_CHECK)
-                }
+                while (placement.refresh()) delay(if (placement.dock == PlayerDock.TASKBAR) DOCK_CHECK else FREE_CHECK)
+                onLost()
             }
             WindowVisibility(window) {
                 Box(
@@ -131,7 +139,12 @@ fun TaskbarPlayerWindow(programMinimized: Boolean) {
                         .background(colors.surfaceContainerLow)
                         .pointerInput(placement) { dragPlayer(placement) },
                 ) {
-                    if (placement.docked) DockedPlayer() else FreePlayer()
+                    when (placement.dock) {
+                        PlayerDock.TASKBAR -> DockedPlayer(MetrolistIcons.Outlined.KeyboardArrowUp, 20.dp)
+                        PlayerDock.TOP -> DockedPlayer(OpenInFull, 14.dp)
+                        PlayerDock.LEFT, PlayerDock.RIGHT -> SidePlayer()
+                        PlayerDock.FREE -> FreePlayer()
+                    }
                 }
             }
         }
@@ -164,7 +177,13 @@ private val FREE_CHECK = 500.milliseconds
 
 /** Moves the real window. The numbers are physical pixels, the same as Windows uses, so 125% needs no rounding tricks. */
 internal class TaskbarPlayerPlacement {
-    var docked by mutableStateOf(!Settings.shared.taskbarPlayerFree)
+    var dock by mutableStateOf(
+        if (Settings.shared.taskbarPlayerFree) {
+            PlayerDock.entries.firstOrNull { it.name == Settings.shared.taskbarPlayerEdge } ?: PlayerDock.FREE
+        } else {
+            PlayerDock.TASKBAR
+        },
+    )
         private set
     var ready by mutableStateOf(false)
         private set
@@ -176,6 +195,7 @@ internal class TaskbarPlayerPlacement {
     private var handle: HWND? = null
     private var grip: Offset? = null
     val isDragged: Boolean get() = grip != null
+    private val onTaskbar: Boolean get() = dock == PlayerDock.TASKBAR
 
     fun attach(
         window: ComposeWindow,
@@ -189,21 +209,25 @@ internal class TaskbarPlayerPlacement {
         ready = true
     }
 
-    fun refresh() {
-        val handle = handle ?: return
-        if (grip != null) return
+    /** Returns false when Windows has closed the window. */
+    fun refresh(): Boolean {
+        val handle = handle ?: return true
+        if (!WindowsTaskbarPlacement.exists(handle)) return false
+        if (grip != null) return true
         place()
         val taskbar = WindowsTaskbarPlacement.taskbar()
-        val screen = if (docked) taskbar?.screen else WindowsTaskbarPlacement.screenOf(handle)
-        covered = (docked && taskbar?.isOnScreen != true) || (screen != null && WindowsTaskbarPlacement.isScreenTaken(screen))
-        if (docked && !covered && taskbar != null) WindowsTaskbarPlacement.keepAbove(handle, taskbar.handle)
+        val screen = if (onTaskbar) taskbar?.screen else WindowsTaskbarPlacement.screenOf(handle)
+        covered = (onTaskbar && taskbar?.isOnScreen != true) || (screen != null && WindowsTaskbarPlacement.isScreenTaken(screen))
+        WindowsTaskbarPlacement.belongTo(handle, taskbar?.handle?.takeIf { onTaskbar })
+        if (onTaskbar && !covered && taskbar != null) WindowsTaskbarPlacement.keepAbove(handle, taskbar.handle)
+        return true
     }
 
     private fun place() {
         val handle = handle ?: return
         val taskbar = WindowsTaskbarPlacement.taskbar()
         val area =
-            if (docked && taskbar?.isHorizontal != false) {
+            if (onTaskbar && taskbar?.isHorizontal != false) {
                 // No taskbar at all: Explorer is starting again, the player waits for it hidden.
                 if (taskbar == null) return
                 TaskbarPlayerLayout.docked(taskbar, Settings.shared.taskbarPlayerOffset.takeIf { it >= 0 })
@@ -217,8 +241,12 @@ internal class TaskbarPlayerPlacement {
                 // Without a saved place the player waits in the lower right corner of the desktop.
                 val left = saved.getOrNull(0) ?: Int.MAX_VALUE / 2
                 val top = saved.getOrNull(1) ?: Int.MAX_VALUE / 2
-                docked = false
-                TaskbarPlayerLayout.free(left, top, scale, workArea)
+                if (onTaskbar) dock = PlayerDock.FREE
+                if (dock == PlayerDock.FREE || workArea == null) {
+                    TaskbarPlayerLayout.free(left, top, scale, workArea)
+                } else {
+                    TaskbarPlayerLayout.atEdge(dock, left, top, scale, workArea)
+                }
             }
         WindowsTaskbarPlacement.move(handle, area)
     }
@@ -232,21 +260,30 @@ internal class TaskbarPlayerPlacement {
         val handle = handle ?: return
         val grip = grip ?: return
         val taskbar = WindowsTaskbarPlacement.taskbar()?.takeIf { it.isHorizontal }
-        docked = taskbar != null && taskbar.bounds.contains(cursor)
         val area =
-            if (docked && taskbar != null) {
+            if (taskbar != null && taskbar.bounds.contains(cursor)) {
+                dock = PlayerDock.TASKBAR
                 val width = TaskbarPlayerLayout.docked(taskbar, 0).width
                 val left = cursor.x - (grip.x * width).toInt()
                 TaskbarPlayerLayout.docked(taskbar, TaskbarPlayerLayout.offset(taskbar, Rectangle(left, 0, 0, 0)).coerceAtLeast(0))
             } else {
                 val scale = WindowsTaskbarPlacement.scaleOf(handle)
+                val workArea = WindowsTaskbarPlacement.workAreaAt(Rectangle(cursor.x, cursor.y, 1, 1))
+
+                fun left(width: Int) = cursor.x - (grip.x * width).toInt()
+
+                fun top(height: Int) = cursor.y - (grip.y * height).toInt()
                 val size = TaskbarPlayerLayout.free(0, 0, scale, null)
-                TaskbarPlayerLayout.free(
-                    cursor.x - (grip.x * size.width).toInt(),
-                    cursor.y - (grip.y * size.height).toInt(),
-                    scale,
-                    WindowsTaskbarPlacement.workAreaAt(Rectangle(cursor.x, cursor.y, 1, 1)),
-                )
+                // The free form decides even while the player is small, otherwise it would jump between the two at the edge.
+                val edge =
+                    workArea?.let { TaskbarPlayerLayout.edgeAt(cursor, left(size.width), top(size.height), scale, it) } ?: PlayerDock.FREE
+                dock = edge
+                if (edge == PlayerDock.FREE || workArea == null) {
+                    TaskbarPlayerLayout.free(left(size.width), top(size.height), scale, workArea)
+                } else {
+                    val small = TaskbarPlayerLayout.atEdge(edge, 0, 0, scale, workArea)
+                    TaskbarPlayerLayout.atEdge(edge, left(small.width), top(small.height), scale, workArea)
+                }
             }
         WindowsTaskbarPlacement.move(handle, area)
     }
@@ -255,8 +292,9 @@ internal class TaskbarPlayerPlacement {
         if (grip == null) return
         grip = null
         val area = handle?.let(WindowsTaskbarPlacement::bounds) ?: return
-        Settings.shared.taskbarPlayerFree = !docked
-        if (docked) {
+        Settings.shared.taskbarPlayerFree = !onTaskbar
+        Settings.shared.taskbarPlayerEdge = if (onTaskbar || dock == PlayerDock.FREE) "" else dock.name
+        if (onTaskbar) {
             WindowsTaskbarPlacement.taskbar()?.let { Settings.shared.taskbarPlayerOffset = TaskbarPlayerLayout.offset(it, area) }
         } else {
             Settings.shared.taskbarPlayerPlace = "${area.x},${area.y}"
@@ -271,6 +309,7 @@ private suspend fun PointerInputScope.dragPlayer(placement: TaskbarPlayerPlaceme
     fun cursor(at: Offset): Point? =
         WindowsTaskbarPlacement.cursor()
             ?: placement.windowOrigin()?.let { Point(it.x + at.x.toInt(), it.y + at.y.toInt()) }
+    var lastClick: Pair<Long, Point>? = null
     awaitEachGesture {
         // Compose starts this function anew when the window reaches a screen with another scale: the drag goes on.
         val start = if (placement.isDragged) null else cursor(awaitFirstDown().position) ?: return@awaitEachGesture
@@ -285,12 +324,27 @@ private suspend fun PointerInputScope.dragPlayer(placement: TaskbarPlayerPlaceme
             placement.drag(now)
             change.consume()
         }
+        if (start != null && !placement.isDragged) {
+            // The buttons keep their clicks to themselves, so two quick clicks here are on the player itself.
+            val now = System.nanoTime() / 1_000_000
+            val previous = lastClick
+            val same = previous != null && now - previous.first <= DOUBLE_CLICK && previous.second.distance(start) <= CLICK_SPREAD
+            lastClick = if (same) null else now to start
+            if (same) ComposeTrayManager.showWindow()
+        }
         placement.endDrag()
     }
 }
 
+/** The usual double click of Windows: half a second, almost the same place. */
+private const val DOUBLE_CLICK = 500L
+private const val CLICK_SPREAD = 8.0
+
 @Composable
-private fun DockedPlayer() {
+private fun DockedPlayer(
+    openIcon: ImageVector,
+    openSize: Dp,
+) {
     Row(
         Modifier.fillMaxSize().padding(start = 4.dp, end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -303,17 +357,44 @@ private fun DockedPlayer() {
             PlayerWave(Modifier.fillMaxWidth().height(12.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            PreviousButton(28.dp, 18.dp)
+            Spacer(Modifier.width(2.dp))
             PlayButton(30.dp, 18.dp)
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(2.dp))
             NextButton(28.dp, 18.dp)
-            PlayerButton(
-                MetrolistIcons.Outlined.KeyboardArrowUp,
-                stringResource(VibeBoxRes.string.taskbar_player_open),
-                26.dp,
-                20.dp,
-            ) { ComposeTrayManager.showWindow() }
+            OpenButton(openIcon, openSize)
         }
     }
+}
+
+/** The same player standing upright at the left or right edge of the screen. */
+@Composable
+private fun SidePlayer() {
+    Column(
+        Modifier.fillMaxSize().padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Cover(36.dp, 7.dp)
+        PlayerWave(Modifier.width(32.5.dp).height(14.dp))
+        PreviousButton(28.dp, 18.dp)
+        PlayButton(32.dp, 20.dp)
+        NextButton(28.dp, 18.dp)
+        OpenButton(OpenInFull, 14.dp)
+    }
+}
+
+@Composable
+private fun OpenButton(
+    icon: ImageVector,
+    iconSize: Dp,
+) {
+    PlayerButton(
+        icon,
+        stringResource(VibeBoxRes.string.taskbar_player_open),
+        26.dp,
+        iconSize,
+    ) { ComposeTrayManager.showWindow() }
 }
 
 @Composable
@@ -347,13 +428,7 @@ private fun FreePlayer() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PlayerWave(Modifier.weight(1f).height(32.dp))
             Spacer(Modifier.width(12.dp))
-            PlayerButton(
-                MetrolistIcons.Rounded.SkipPrevious,
-                stringResource(Res.string.previous),
-                32.dp,
-                20.dp,
-                enabled = PlayerState.canSkipPrevious && !ListenTogetherState.isListenTogetherGuest(),
-            ) { PlayerState.skipPrevious() }
+            PreviousButton(32.dp, 20.dp)
             Spacer(Modifier.width(4.dp))
             PlayButton(38.dp, 22.dp)
             Spacer(Modifier.width(4.dp))
@@ -401,6 +476,20 @@ private fun PlayButton(
         tint = MaterialTheme.colorScheme.onPrimary,
         enabled = !ListenTogetherState.isListenTogetherGuest(),
     ) { PlayerState.togglePlay() }
+}
+
+@Composable
+private fun PreviousButton(
+    size: Dp,
+    iconSize: Dp,
+) {
+    PlayerButton(
+        MetrolistIcons.Rounded.SkipPrevious,
+        stringResource(Res.string.previous),
+        size,
+        iconSize,
+        enabled = PlayerState.canSkipPrevious && !ListenTogetherState.isListenTogetherGuest(),
+    ) { PlayerState.skipPrevious() }
 }
 
 @Composable

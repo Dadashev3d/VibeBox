@@ -79,7 +79,7 @@ internal object QuickWidgets {
         ids.forEach { id ->
             val options = manager.getAppWidgetOptions(id)
             val sizes = appWidgetSizes(options)
-            val views = sizes.map { (_, height) -> create(context, height, schemes) }
+            val views = sizes.map { (_, height) -> create(context, height, schemes.forWidget(context, id)) }
             manager.updateAppWidget(id, sizedRemoteViews(sizes, views, hasExactAppWidgetSizes(options)))
         }
     }
@@ -91,7 +91,7 @@ internal object QuickWidgets {
     ): RemoteViews {
         val layout = if (height in 1 until TWO_ROWS_MIN_HEIGHT_DP) R.layout.widget_quick_row else R.layout.widget_quick
         val views = RemoteViews(context.packageName, layout)
-        views.setWidgetTint(context, R.id.widget_surface_background, schemes, ::widgetSurfaceRole)
+        views.setWidgetSurface(context, R.id.widget_surface_background, schemes)
         tiles(context).forEach { tile ->
             views.setOnClickPendingIntent(tile.container, tile.intent)
             val foreground: (ColorScheme) -> Color =
@@ -99,6 +99,7 @@ internal object QuickWidgets {
             views.setWidgetTint(context, tile.background, schemes) {
                 if (tile.isMain) widgetButtonRole(it) else it.secondaryContainer
             }
+            if (!tile.isMain) views.setWidgetPlateAlpha(schemes, tile.background)
             views.setWidgetTint(context, tile.icon, schemes, foreground)
             views.setWidgetTextColor(context, tile.label, schemes, foreground)
         }

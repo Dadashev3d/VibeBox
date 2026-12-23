@@ -62,7 +62,9 @@ import com.metrolist.shared.generated.resources.muzyka_quality_high_note
 import com.metrolist.shared.generated.resources.muzyka_quality_low
 import com.metrolist.shared.generated.resources.muzyka_quality_low_note
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -98,7 +100,7 @@ fun AccountScreen(
             .padding(bottom = LocalMiniPlayerBottomInset.current + 24.dp),
     ) {
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNavigateBack, modifier = Modifier.size(44.dp)) {
+            IconButton(onClick = onNavigateBack, modifier = Modifier.size(44.dp).tvFocusHighlight(CircleShape)) {
                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.go_back), tint = colors.onSurface)
             }
             Spacer(Modifier.size(8.dp))
@@ -145,7 +147,7 @@ fun AccountScreen(
                     onNavigateToLogin()
                 }
             },
-            modifier = Modifier.padding(top = 24.dp).fillMaxWidth().height(50.dp),
+            modifier = Modifier.padding(top = 24.dp).fillMaxWidth().height(50.dp).tvFocusHighlight(CircleShape),
             shape = RoundedCornerShape(25.dp),
             colors = ButtonDefaults.buttonColors(containerColor = colors.secondaryContainer, contentColor = colors.onSurface),
         ) {
@@ -180,7 +182,7 @@ private fun QualityRow(
             .clip(RoundedCornerShape(12.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 58.dp)
-            .padding(vertical = 6.dp),
+            .padding(horizontal = if (LocalIsTv.current) 14.dp else 0.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -200,7 +202,11 @@ private fun LinkRow(
 ) {
     Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.outlineVariant).height(1.dp))
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 54.dp),
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 54.dp)
+            .padding(horizontal = if (LocalIsTv.current) 14.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium)

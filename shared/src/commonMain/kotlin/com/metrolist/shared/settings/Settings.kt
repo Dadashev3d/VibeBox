@@ -692,7 +692,9 @@ class Settings(
     var showUploadedPlaylist by preference(false)
     var showCachedPlaylist by preference(false)
 
-    var songCacheEnabled by preference(true)
+    // VibeBox plays from the network and keeps only what was downloaded on purpose. Both apps also reset these at start,
+    // because an older version or a restored backup may still have them on.
+    var songCacheEnabled by preference(false)
     var maxSongCacheSize by preference(1024)
     var maxImageCacheSize by preference(512)
     var audioCacheLocation by preference("INTERNAL")
@@ -1076,6 +1078,9 @@ class Settings(
     var taskbarPlayerFree by preference(false)
     var taskbarPlayerOffset by preference(-1)
     var taskbarPlayerPlace by preference("")
+
+    /** TOP, LEFT or RIGHT when the free player is fastened to an edge of the screen. */
+    var taskbarPlayerEdge by preference("")
     var showTaskbarProgress by preference(ShowTaskbarProgressKey, false)
     var waylandDefaultFrameApplied by preference(false)
     var disableWaylandScaleFix by preference(false)

@@ -124,6 +124,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     ) { host.onHostChoiceSelected(SettingsHostChoice.APP_ICON, it) }
                 }
             }
+            host.onOpenWidgets?.let { openWidgets ->
+                action(
+                    id = "widgets",
+                    title = stringResource(Res.string.muzyka_widgets),
+                    description = stringResource(Res.string.muzyka_widgets_desc),
+                    onClick = openWidgets,
+                )
+            }
             if (host.platform == SettingsPlatform.DESKTOP) {
                 switch(
                     id = "matugen",

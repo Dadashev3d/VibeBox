@@ -822,6 +822,7 @@ internal fun MiniPlayerCard(
                             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                             .tvFocusHighlight(scale = 1f)
                             .clickable(onClick = onDpadExpand)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     } else {
                         Modifier
                     },

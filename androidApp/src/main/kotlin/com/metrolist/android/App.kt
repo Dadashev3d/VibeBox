@@ -302,6 +302,8 @@ class App :
         LastFM.initialize(SharedBuildConfig.LASTFM_API_KEY, SharedBuildConfig.LASTFM_SECRET)
         LastFM.renderedPageLoader = LastFmGalleryBrowser::load
         playbackNetworkMonitor.start()
+        // Listening leaves nothing on the phone; songs saved by listening before go away, downloads stay.
+        Settings.shared.maxSongCacheSize = 0
         AppLocale.sync(this)
         legacyInstallMigration = LegacyInstallMigration(this)
         hadLegacyInstallationAtStartup = legacyInstallMigration.hasLegacyInstallation()
@@ -478,6 +480,9 @@ class App :
                 .collectLatest { connected ->
                     if (connected) get<AudioCacheManager>().repairDownloadedArtwork()
                 }
+        }
+        get<CoroutineScope>().launch {
+            runCatching { get<AudioCacheManager>().enforceCacheLimit() }.onFailure { Timber.tag(TAG).w(it, "Could not clear saved listening") }
         }
         get<CoroutineScope>().launch {
             val settings = Settings.shared

@@ -181,7 +181,7 @@ class MetrolistWidgetManager(
                             duration = duration,
                             currentPosition = currentPosition,
                             controls = controls,
-                            schemes = schemes,
+                            schemes = schemes.forWidget(context, widgetId),
                         )
                     if (safeUpdateAppWidget(appWidgetManager, widgetId, snapshot.create())) {
                         musicWidgetViews[widgetId] = snapshot
@@ -205,7 +205,7 @@ class MetrolistWidgetManager(
                                 appWidgetManager.getAppWidgetOptions(widgetId),
                                 pillArt,
                                 controls,
-                                schemes,
+                                schemes.forWidget(context, widgetId),
                             ),
                         )
                     }
@@ -222,7 +222,7 @@ class MetrolistWidgetManager(
                                 cookieArt,
                                 controls,
                                 isLiked,
-                                schemes,
+                                schemes.forWidget(context, widgetId),
                             ),
                         )
                     }
@@ -274,7 +274,7 @@ class MetrolistWidgetManager(
                             appWidgetManager.getAppWidgetOptions(widgetId),
                             pillArt,
                             WidgetControls(),
-                            schemes,
+                            schemes.forWidget(context, widgetId),
                         ),
                     )
                 }
@@ -299,7 +299,7 @@ class MetrolistWidgetManager(
                     duration = state.duration,
                     currentPosition = state.currentPosition,
                     controls = WidgetControls(),
-                    schemes = schemes,
+                    schemes = schemes.forWidget(context, widgetId),
                 )
             if (safeUpdateAppWidget(appWidgetManager, widgetId, snapshot.create())) {
                 musicWidgetViews[widgetId] = snapshot
@@ -332,7 +332,7 @@ class MetrolistWidgetManager(
                     artwork,
                     WidgetControls(),
                     state.isLiked,
-                    schemes,
+                    schemes.forWidget(context, widgetId),
                 ),
             )
         }
@@ -532,11 +532,17 @@ class MetrolistWidgetManager(
         layout: MusicWidgetLayout,
         schemes: WidgetColorSchemes,
     ) {
-        views.setWidgetTint(context, R.id.widget_surface_background, schemes, ::widgetSurfaceRole)
+        views.setWidgetSurface(context, R.id.widget_surface_background, schemes)
         views.setWidgetTint(context, R.id.widget_play_background, schemes, ::widgetButtonRole)
         views.setWidgetTint(context, R.id.widget_play_pause, schemes, ::widgetOnButtonRole)
         // The cover keeps its own white text over a shade.
-        if (layout == MusicWidgetLayout.COVER) return
+        if (layout == MusicWidgetLayout.COVER) {
+            views.setInt(R.id.widget_cover_art, "setImageAlpha", (schemes.surfaceAlpha * 255).roundToInt())
+            // The launcher keeps the old view, so no color has to be said out loud too.
+            val wash = schemes.overlay?.copy(alpha = COVER_WASH) ?: Color.Transparent
+            views.setInt(R.id.widget_cover_art, "setColorFilter", wash.toArgb())
+            return
+        }
 
         views.setWidgetTint(context, R.id.widget_next, schemes) { it.onSurface }
         if (layout != MusicWidgetLayout.STRIP) views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onSurface }
@@ -550,6 +556,7 @@ class MetrolistWidgetManager(
         if (layout == MusicWidgetLayout.PLAYER) {
             views.setWidgetTint(context, R.id.widget_prev_background, schemes) { it.secondaryContainer }
             views.setWidgetTint(context, R.id.widget_next_background, schemes) { it.secondaryContainer }
+            views.setWidgetPlateAlpha(schemes, R.id.widget_prev_background, R.id.widget_next_background)
             views.setWidgetTint(context, R.id.widget_like_button, schemes) { it.primary }
             views.setWidgetTextColor(context, R.id.widget_time_current, schemes) { it.onSurfaceVariant }
             views.setWidgetTextColor(context, R.id.widget_time_duration, schemes) { it.onSurfaceVariant }
@@ -674,10 +681,12 @@ class MetrolistWidgetManager(
         if (pillArt == null) {
             views.setImageViewBitmap(R.id.widget_expressive_artwork, pillMaskBitmap())
             views.setWidgetTint(context, R.id.widget_expressive_artwork, schemes) { it.primaryContainer }
+            views.setWidgetPlateAlpha(schemes, R.id.widget_expressive_artwork)
             views.setWidgetTint(context, R.id.widget_play_pause, schemes) { it.onPrimaryContainer }
         } else {
             views.setImageViewBitmap(R.id.widget_expressive_artwork, pillArt)
-            views.setWidgetTint(context, R.id.widget_expressive_artwork, schemes) { Color.Transparent }
+            views.setWidgetTint(context, R.id.widget_expressive_artwork, schemes) { schemes.overlay?.copy(alpha = COVER_WASH) ?: Color.Transparent }
+            views.setInt(R.id.widget_expressive_artwork, "setImageAlpha", 255)
             views.setInt(R.id.widget_play_pause, "setColorFilter", AndroidColor.WHITE)
         }
         views.setImageViewBitmap(R.id.widget_prev_background, cookie12MaskBitmap())
@@ -685,6 +694,7 @@ class MetrolistWidgetManager(
 
         views.setWidgetTint(context, R.id.widget_prev_background, schemes) { it.tertiaryContainer }
         views.setWidgetTint(context, R.id.widget_next_background, schemes) { it.tertiaryContainer }
+        views.setWidgetPlateAlpha(schemes, R.id.widget_prev_background, R.id.widget_next_background)
         views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onTertiaryContainer }
         views.setWidgetTint(context, R.id.widget_next, schemes) { it.onTertiaryContainer }
 
@@ -756,6 +766,7 @@ class MetrolistWidgetManager(
         )
 
         views.setWidgetTint(context, R.id.widget_turntable_transport_bg, schemes) { it.secondaryContainer }
+        views.setWidgetPlateAlpha(schemes, R.id.widget_turntable_transport_bg, R.id.widget_turntable_like_bg)
         views.setWidgetTint(context, R.id.widget_turntable_prev_icon, schemes) { it.onSecondaryContainer }
         views.setWidgetTint(context, R.id.widget_turntable_next_icon, schemes) { it.onSecondaryContainer }
         views.setWidgetTint(context, R.id.widget_turntable_play_bg, schemes) { it.primary }
@@ -887,3 +898,5 @@ class MetrolistWidgetManager(
         requestCode: Int,
     ): PendingIntent = widgetActionPendingIntent(context, action, requestCode)
 }
+
+private const val COVER_WASH = 0.4f

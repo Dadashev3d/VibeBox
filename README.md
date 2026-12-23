@@ -6,7 +6,7 @@ A music player for Android and Windows: YouTube music without ads, offline downl
 
 ## Скачать / Download
 
-[Последняя версия / Latest release](https://github.com/Dadashev3d/VibeBox/releases/latest), файл `VibeBox.apk` для телефона или `VibeBox-Setup.exe` для компьютера (Windows 10 и 11, 64 бита). Установленное приложение само находит новые версии на этой странице и сверяет контрольную сумму, на телефоне ещё и подпись.
+[Последняя версия / Latest release](https://github.com/Dadashev3d/VibeBox/releases/latest), файл `VibeBox.apk` для телефона и телевизора (Android TV, Google TV, TV Box) или `VibeBox-Setup.exe` для компьютера (Windows 10 и 11, 64 бита). Установленное приложение само находит новые версии на этой странице и сверяет контрольную сумму, на телефоне ещё и подпись.
 
 На компьютере: запустите `VibeBox-Setup.exe`, права администратора не нужны. Файл `VibeBox-Windows.zip` нужен программе, чтобы обновлять себя, ещё его можно распаковать в любую папку и запускать без установки. Программа не подписана, поэтому Windows может спросить, запускать ли её.
 
@@ -29,6 +29,10 @@ Changes made to the original, 19 to 23 December 2026:
 - Windows: quick first start, updates download only the changed files (`VibeBox-Windows.json` of a release lists them), one taskbar button less while the small player is shown;
 - phone: holding the next or previous button winds the song;
 - shared links lead to a page where one chooses VibeBox or YouTube (`packaging/page`), both apps open `vibebox://` links;
+- played songs are no longer kept on the device, only manual downloads are;
+- Windows: the small player also docks to the left, right and top edge, double click opens the program;
+- each Android widget has its own colour and transparency;
+- Android TV: own banner, layout fixes, TV boxes without the TV flag are recognised;
 - installer for Windows (`packaging/windows`);
 - updates come from this repository; nightly, root and Shizuku update options removed;
 - about page rewritten, the original name and logo are no longer shown in the app screens, alternate launcher icons are not offered.

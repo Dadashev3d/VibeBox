@@ -1,6 +1,6 @@
 ﻿; VibeBox installer for Windows (Inno Setup 6). GPL-3.0.
 ; The window is drawn by screens.py; the standard wizard works behind it, moved out of sight.
-; ISCC /DVersion=14.2.9 /DSource=<folder with VibeBox.exe, app, runtime> /DUi=<screens.py output> /DOut=<folder> VibeBox.iss
+; ISCC /DVersion=14.2.10 /DSource=<folder with VibeBox.exe, app, runtime> /DUi=<screens.py output> /DOut=<folder> VibeBox.iss
 ; Installs for the current user, no administrator rights: the program updates itself in its own folder.
 
 [Setup]

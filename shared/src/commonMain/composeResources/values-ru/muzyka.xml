@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="muzyka_offline_tab">Офлайн</string>
-    <string name="muzyka_offline_summary">%1$s, %2$s на телефоне</string>
+    <string name="muzyka_offline_summary">%1$s, %2$s</string>
     <string name="muzyka_offline_auto_likes">Скачивать всё, что я лайкнул</string>
     <string name="muzyka_offline_wifi_only">Скачивать только по Wi-Fi</string>
     <string name="muzyka_offline_play">Слушать скачанное</string>
-    <string name="muzyka_offline_empty">На телефоне пока нет музыки. Нажмите стрелку рядом с песней, и она сохранится.</string>
+    <string name="muzyka_offline_empty">Здесь пока нет музыки. Нажмите стрелку рядом с песней, и она сохранится.</string>
     <string name="muzyka_offline_downloading">Скачиваются</string>
     <string name="muzyka_offline_waiting_wifi">Ждут Wi-Fi</string>
     <string name="muzyka_offline_waiting_net">Ждут интернет</string>
     <string name="muzyka_offline_failed">Не скачалось: %1$s</string>
     <string name="muzyka_offline_retry">Повторить</string>
-    <string name="muzyka_offline_banner">Нет интернета. Играет то, что скачано на телефон.</string>
+    <string name="muzyka_offline_banner">Нет интернета. Играет то, что скачано.</string>
     <string name="muzyka_row_download">Скачать</string>
     <string name="muzyka_row_downloaded">Скачано</string>
     <string name="muzyka_row_cancel">Отменить скачивание</string>
     <string name="muzyka_row_blocked">Эта песня не скачана. Нужен интернет.</string>
-    <string name="muzyka_row_wait_wifi">Скачается, когда телефон подключится к Wi-Fi</string>
-    <string name="muzyka_remove_title">Удалить с телефона?</string>
+    <string name="muzyka_row_wait_wifi">Скачается, когда появится Wi-Fi</string>
+    <string name="muzyka_remove_title">Удалить скачанное?</string>
     <string name="muzyka_remove_body">«%1$s» останется в аккаунте, но без интернета играть не будет.</string>
     <string name="muzyka_remove_yes">Удалить</string>
     <string name="muzyka_remove_no">Оставить</string>
@@ -38,16 +38,16 @@
     <string name="muzyka_playlist_count">Плейлист, %1$s</string>
     <string name="muzyka_album_count">%1$s, %2$s</string>
     <string name="muzyka_album_word">Альбом</string>
-    <string name="muzyka_remove_all_title">Удалить всё с телефона?</string>
+    <string name="muzyka_remove_all_title">Удалить всё скачанное?</string>
     <string name="muzyka_remove_all_body">Плейлист останется в аккаунте, но без интернета играть не будет.</string>
     <string name="muzyka_toast_cancelled">Загрузка отменена</string>
-    <string name="muzyka_toast_removed">Удалено с телефона</string>
+    <string name="muzyka_toast_removed">Скачанное удалено</string>
     <string name="muzyka_toast_need_net">Чтобы скачать, нужен интернет.</string>
     <string name="muzyka_toast_nothing_saved">Здесь ничего не скачано. Нужен интернет.</string>
     <string name="muzyka_list_controls">Порядок и поиск</string>
     <string name="muzyka_account_title">Аккаунт</string>
     <string name="muzyka_account_signed_in">Вы вошли через Google. Плейлисты и лайки берутся из YouTube Music.</string>
-    <string name="muzyka_account_guest">Вы слушаете без входа. Плейлисты хранятся только на этом телефоне.</string>
+    <string name="muzyka_account_guest">Вы слушаете без входа. Плейлисты хранятся только здесь.</string>
     <string name="muzyka_account_quality">Качество звука</string>
     <string name="muzyka_quality_low">Экономное</string>
     <string name="muzyka_quality_low_note">Меньше места и трафика</string>
@@ -56,7 +56,7 @@
     <string name="muzyka_quality_high">Высокое</string>
     <string name="muzyka_quality_high_note">Лучшее, что отдаёт YouTube Music</string>
     <string name="muzyka_account_sign_out">Выйти из аккаунта</string>
-    <string name="muzyka_account_note">Скачанная музыка останется на телефоне, даже если выйти из аккаунта.</string>
+    <string name="muzyka_account_note">Скачанная музыка останется, даже если выйти из аккаунта.</string>
     <string name="muzyka_account_settings">Все настройки</string>
     <string name="muzyka_search_title">Поиск</string>
     <string name="muzyka_search_placeholder">Песня или исполнитель</string>
@@ -96,4 +96,17 @@
     <string name="muzyka_about_creator_role">Создатель VibeBox</string>
     <string name="muzyka_about_based_on">Лицензия GPL-3.0</string>
     <string name="muzyka_main_server">Основной сервер</string>
+    <string name="muzyka_widgets">Виджеты</string>
+    <string name="muzyka_widgets_desc">Прозрачность и цвет каждого виджета на рабочем столе</string>
+    <string name="muzyka_widget_none">На рабочем столе пока нет виджетов VibeBox. Добавьте виджет и вернитесь сюда.</string>
+    <string name="muzyka_widget_transparency">Прозрачность</string>
+    <string name="muzyka_widget_color">Цвет</string>
+    <string name="muzyka_widget_color_app">Как в приложении</string>
+    <string name="muzyka_widget_color_number">Цвет %1$d</string>
+    <string name="muzyka_widget_color_hue">Свой цвет</string>
+    <string name="muzyka_widget_color_brightness">Яркость</string>
+    <string name="muzyka_widget_reset">Сбросить</string>
+    <string name="muzyka_widget_done">Готово</string>
+    <string name="muzyka_widget_song">Название песни</string>
+    <string name="muzyka_widget_artist">Исполнитель</string>
 </resources>

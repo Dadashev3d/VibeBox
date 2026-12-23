@@ -992,7 +992,7 @@ fun MetrolistApp(
                 if (navigationConsumesSpace) navigationBottomInset else 0.dp
         val miniPlayerRailPadding = {
             if (
-                adaptiveFormFactor == AdaptiveFormFactor.TOUCH &&
+                (adaptiveFormFactor == AdaptiveFormFactor.TOUCH || isAndroidTv) &&
                 useNavigationRail
             ) {
                 WideNavigationRailCollapsedWidth * navigationVisibilityProgress.value

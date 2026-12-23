@@ -2629,7 +2629,7 @@
     <string name="hidden_home_items_desc">Отображать скрытых на главной странице исполнителей и подкасты и отменять их скрытие. Вручную закреплённые элементы Быстрого выбора остаются видимыми.</string>
     <string name="active_lyrics_alignment">Выравнивание текущей строки текста песни</string>
     <string name="desktop_taskbar_player">Плеер на панели задач</string>
-    <string name="desktop_taskbar_player_desc">Когда VibeBox свёрнута, внизу на панели появляется маленький плеер. Его можно перетащить на рабочий стол</string>
+    <string name="desktop_taskbar_player_desc">Когда VibeBox свёрнута, внизу на панели появляется маленький плеер. Его можно перетащить на рабочий стол или к верхнему, левому или правому краю экрана. Двойное нажатие разворачивает VibeBox</string>
     <string name="desktop_minimize_to_tray">Сворачивать в трей</string>
     <string name="desktop_minimize_to_tray_desc">При закрытии окна VibeBox будет сворачиваться в трей вместо завершения работы</string>
     <string name="desktop_tray_toggle_on_click">Показывать или скрывать при нажатии на значок в трее</string>

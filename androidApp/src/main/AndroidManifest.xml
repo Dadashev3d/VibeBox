@@ -248,6 +248,14 @@
         </activity>
 
         <activity
+            android:name="com.metrolist.android.widget.WidgetStyleActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Metrolist">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <activity
             android:name="com.metrolist.android.backup.RestoreRestartActivity"
             android:excludeFromRecents="true"
             android:exported="false"

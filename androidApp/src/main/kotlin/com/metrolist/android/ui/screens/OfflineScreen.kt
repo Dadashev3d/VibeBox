@@ -71,6 +71,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.Dispatchers
@@ -157,7 +158,11 @@ fun OfflineScreen(
                 if (saved.isNotEmpty()) {
                     Button(
                         onClick = { player?.playQueue(saved, 0, title, finite = true) },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .tvFocusHighlight(RoundedCornerShape(25.dp), color = MaterialTheme.colorScheme.onSurface),
                         shape = RoundedCornerShape(25.dp),
                         contentPadding = ButtonDefaults.ContentPadding,
                     ) {

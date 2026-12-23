@@ -1,5 +1,7 @@
 # Audio cache and downloads
 
+In VibeBox the cache of played songs is switched off on Windows and Android, and its settings rows are removed. Entries left by older versions are deleted at start. Only songs the user downloads are kept.
+
 ## Ownership and publication
 
 Playback captures, pre-cache and manual downloads share storage rules. Publish only validated complete audio. Keep temporary files separate from visible entries and replace metadata and files together. Cancellation, cache clear or disabling caching must invalidate pending publication.

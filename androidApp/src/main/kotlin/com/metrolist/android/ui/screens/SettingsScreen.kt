@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.screens
 
+import android.content.pm.PackageManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -70,6 +71,7 @@ import com.metrolist.android.utils.QuickFontManager
 import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.launchSafely
 import com.metrolist.android.utils.startActivitySafely
+import com.metrolist.android.widget.WidgetStyleActivity
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.shared.generated.resources.Res
@@ -411,6 +413,12 @@ fun SettingsScreen(
                     },
                     rememberMetroEqProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
                     onClose = onNavigateBack,
+                    onOpenWidgets =
+                        if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)) {
+                            { context.startActivitySafely(Intent(context, WidgetStyleActivity::class.java)) }
+                        } else {
+                            null
+                        },
                     onOpenArtist = onNavigateToArtist,
                     homeSections = settingsHomeSections(homeState),
                     onHomeSectionVisibilityChanged = SharedPreferences.shared::toggleHomeSectionVisibility,

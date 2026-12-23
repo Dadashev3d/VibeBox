@@ -271,17 +271,6 @@ fun libraryAutoPlaylists(hasNewUploads: Boolean = false): List<LibraryAutoPlayli
                     ),
                 )
             }
-            if (Settings.shared.showCachedPlaylist) {
-                val (title, subtitle) = checkNotNull(libraryAutoPlaylistLabels("cached"))
-                add(
-                    LibraryAutoPlaylist(
-                        "cached",
-                        title,
-                        subtitle,
-                        MetrolistIcons.Outlined.Cached,
-                    ),
-                )
-            }
             if (Settings.shared.showUploadedPlaylist) {
                 val (title, subtitle) = checkNotNull(libraryAutoPlaylistLabels("uploaded"))
                 add(

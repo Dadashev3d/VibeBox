@@ -55,6 +55,13 @@ private val MuzykaWidgetLightScheme: ColorScheme =
 internal data class WidgetColorSchemes(
     val light: ColorScheme,
     val dark: ColorScheme,
+    /** How solid the widget itself is, 1 is not see-through at all. */
+    val surfaceAlpha: Float = 1f,
+    /** The color chosen for this widget; a cover is washed with it. */
+    val overlay: Color? = null,
+    /** The schemes with dark and with light text, whatever the theme of the app is. */
+    val lightInk: ColorScheme = light,
+    val darkInk: ColorScheme = dark,
 ) {
     fun current(context: Context): ColorScheme {
         val systemDark =
@@ -155,12 +162,12 @@ internal fun resolveWidgetColorSchemes(
 
         config.themeMode == ThemeMode.LIGHT -> {
             val light = buildScheme(isDark = false)
-            WidgetColorSchemes(light = light, dark = light)
+            WidgetColorSchemes(light = light, dark = light, darkInk = buildScheme(isDark = true))
         }
 
         else -> {
             val dark = buildScheme(isDark = true)
-            WidgetColorSchemes(light = dark, dark = dark)
+            WidgetColorSchemes(light = dark, dark = dark, lightInk = buildScheme(isDark = false))
         }
     }
 }

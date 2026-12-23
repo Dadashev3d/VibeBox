@@ -11,7 +11,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import com.metrolist.desktop.storage.DownloadManager
-import com.metrolist.desktop.storage.SongCacheManager
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.pickDesktopDirectory
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -44,37 +42,29 @@ import com.metrolist.shared.generated.resources.clear_image_cache
 import com.metrolist.shared.generated.resources.clear_image_cache_dialog
 import com.metrolist.shared.generated.resources.clear_music_video_cache
 import com.metrolist.shared.generated.resources.clear_music_video_cache_dialog
-import com.metrolist.shared.generated.resources.clear_song_cache
-import com.metrolist.shared.generated.resources.clear_song_cache_dialog
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.disable
 import com.metrolist.shared.generated.resources.download_folder_unavailable
 import com.metrolist.shared.generated.resources.download_location
 import com.metrolist.shared.generated.resources.downloaded_songs
 import com.metrolist.shared.generated.resources.downloads
-import com.metrolist.shared.generated.resources.enable_song_cache
-import com.metrolist.shared.generated.resources.enable_song_cache_desc
 import com.metrolist.shared.generated.resources.error_title
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.image_cache
 import com.metrolist.shared.generated.resources.library_offline_songs
 import com.metrolist.shared.generated.resources.max_animated_artwork_cache_size
 import com.metrolist.shared.generated.resources.max_image_cache_size
-import com.metrolist.shared.generated.resources.max_song_cache_size
 import com.metrolist.shared.generated.resources.music_video_cache
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.reset
 import com.metrolist.shared.generated.resources.select_download_directory
 import com.metrolist.shared.generated.resources.settings_download_folder_summary
 import com.metrolist.shared.generated.resources.settings_reset_download_folder_summary
-import com.metrolist.shared.generated.resources.song_cache
 import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.DesktopAnimatedArtworkCache
 import com.metrolist.shared.storage.ResizableImageDiskCache
-import com.metrolist.shared.storage.SongCacheLimitsMb
 import com.metrolist.shared.storage.cacheAllocationBytes
-import com.metrolist.shared.storage.songCacheLimitIndex
 import com.metrolist.shared.storage.storageUsageFraction
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.PopupContent
@@ -105,7 +95,6 @@ import kotlin.math.roundToInt
 
 private data class StorageUsage(
     val downloads: Long,
-    val songs: Long,
     val images: Long,
     val animatedArtwork: Long,
     val capacity: Long,
@@ -113,7 +102,7 @@ private data class StorageUsage(
     val videoEntries: Int,
 )
 
-private enum class CacheType { SONG, IMAGE, ANIMATED_ARTWORK }
+private enum class CacheType { IMAGE, ANIMATED_ARTWORK }
 
 private data class StorageConfirmation(
     val title: String,
@@ -134,7 +123,6 @@ fun StorageSettingsScreen(
     val imageCache = remember { DesktopImageLoader.create(context).diskCache as ResizableImageDiskCache }
     val resolver: MusicVideoResolver = koinInject()
     var usage by remember { mutableStateOf<StorageUsage?>(null) }
-    var maxSongMb by remember { mutableStateOf<Long?>(null) }
     var maxImageMb by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
     var maxAnimatedMb by remember { mutableIntStateOf(Settings.shared.animatedArtworkCacheSize) }
     val animatedLimits =
@@ -148,7 +136,6 @@ fun StorageSettingsScreen(
     var failureMessage by remember { mutableStateOf<StringResource?>(null) }
     var busy by remember { mutableStateOf(false) }
     var sliderRevision by remember { mutableIntStateOf(0) }
-    val songLimits = remember { SongCacheLimitsMb.map(Int::toLong) }
     val imageLimits = remember(maxImageMb) { desktopImageCacheLimitOptions(maxImageMb) }
 
     suspend fun refreshUsage(scanDownloads: Boolean = true) {
@@ -166,16 +153,14 @@ fun StorageSettingsScreen(
                         } else {
                             checkNotNull(knownDownloads)
                         },
-                    songs = SongCacheManager.getCacheSizeBytes(),
                     images = imageCache.size,
                     animatedArtwork = DesktopAnimatedArtworkCache.get().sizeBytes(),
                     capacity = directory.totalSpace,
                     directory = directory.absolutePath,
                     videoEntries = resolver.getCacheEntryCount(),
-                ) to SongCacheManager.getMaxCacheSizeMB()
+                )
             }
-        usage = if (scanDownloads) snapshot.first else snapshot.first.copy(downloads = checkNotNull(usage).downloads)
-        maxSongMb = snapshot.second
+        usage = if (scanDownloads) snapshot else snapshot.copy(downloads = checkNotNull(usage).downloads)
     }
 
     fun perform(
@@ -230,7 +215,6 @@ fun StorageSettingsScreen(
     val unlimited = stringResource(Res.string.unlimited)
     val disabled = stringResource(Res.string.disable)
     val downloadsTitle = stringResource(Res.string.downloads)
-    val songTitle = stringResource(Res.string.song_cache)
     val imageTitle = stringResource(Res.string.image_cache)
     val animatedTitle = stringResource(Res.string.animated_artwork_cache)
 
@@ -252,14 +236,12 @@ fun StorageSettingsScreen(
                 withContext(Dispatchers.IO) {
                     when (type) {
                         CacheType.IMAGE -> imageCache.size
-                        CacheType.SONG -> SongCacheManager.getCacheSizeBytes()
                         CacheType.ANIMATED_ARTWORK -> DesktopAnimatedArtworkCache.get().sizeBytes()
                     }
                 }
             val title =
                 when (type) {
                     CacheType.IMAGE -> imageTitle
-                    CacheType.SONG -> songTitle
                     CacheType.ANIMATED_ARTWORK -> animatedTitle
                 }
             val apply: suspend () -> Unit = {
@@ -270,10 +252,6 @@ fun StorageSettingsScreen(
                             Settings.shared.maxImageCacheSize = value.toInt()
                         }
 
-                        CacheType.SONG -> {
-                            SongCacheManager.setMaxCacheSizeMB(value)
-                        }
-
                         CacheType.ANIMATED_ARTWORK -> {
                             DesktopAnimatedArtworkCache.get().resize(value * 1024 * 1024)
                             Settings.shared.animatedArtworkCacheSize = value.toInt()
@@ -282,7 +260,6 @@ fun StorageSettingsScreen(
                 }
                 when (type) {
                     CacheType.IMAGE -> maxImageMb = value.toInt()
-                    CacheType.SONG -> maxSongMb = value
                     CacheType.ANIMATED_ARTWORK -> maxAnimatedMb = value.toInt()
                 }
             }
@@ -303,8 +280,6 @@ fun StorageSettingsScreen(
 
     val clearDownloads = stringResource(Res.string.clear_all_downloads)
     val clearDownloadsMessage = stringResource(Res.string.clear_all_downloads_dialog)
-    val clearSongs = stringResource(Res.string.clear_song_cache)
-    val clearSongsMessage = stringResource(Res.string.clear_song_cache_dialog)
     val clearImages = stringResource(Res.string.clear_image_cache)
     val clearImagesMessage = stringResource(Res.string.clear_image_cache_dialog)
     val clearAnimated = stringResource(Res.string.clear_animated_artwork_cache)
@@ -321,8 +296,8 @@ fun StorageSettingsScreen(
         ) {
             if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             StorageSummary(
-                usedBytes = usage?.let { it.songs + it.images + it.animatedArtwork } ?: 0L,
-                totalBytes = maxSongMb?.let { cacheAllocationBytes(it.toInt(), maxImageMb, maxAnimatedMb) },
+                usedBytes = usage?.let { it.images + it.animatedArtwork } ?: 0L,
+                totalBytes = cacheAllocationBytes(maxImageMb, maxAnimatedMb),
                 loading = usage == null,
             )
             StorageSection {
@@ -341,21 +316,6 @@ fun StorageSettingsScreen(
                         }
                     },
                     onClickLabel = clearDownloads,
-                )
-                StorageUsageRow(
-                    MetrolistIcons.Outlined.MusicNote,
-                    songTitle,
-                    sizeLabel(usage?.songs),
-                    storageUsageFraction(usage?.songs ?: 0L, maxSongMb?.takeIf { it >= 0 }?.times(1024 * 1024) ?: 0L),
-                    onClick = {
-                        if (!busy) {
-                            confirmation =
-                                StorageConfirmation(clearSongs, clearSongsMessage) {
-                                    withContext(Dispatchers.IO) { SongCacheManager.clearCache() }
-                                }
-                        }
-                    },
-                    onClickLabel = clearSongs,
                 )
                 StorageUsageRow(
                     MetrolistIcons.Outlined.Image,
@@ -448,27 +408,6 @@ fun StorageSettingsScreen(
                         ) { withContext(Dispatchers.IO) { DownloadManager.changeDownloadDirectory(null) } }
                     }, subtitle = stringResource(Res.string.settings_reset_download_folder_summary))
                 }
-            }
-            DesktopStorageSection(songTitle, listOf("song", "cache")) {
-                StorageSettingRow(
-                    stringResource(Res.string.enable_song_cache),
-                    stringResource(Res.string.enable_song_cache_desc),
-                    isFirst = true,
-                    checked = Settings.shared.songCacheEnabled,
-                    onClick = { Settings.shared.songCacheEnabled = !Settings.shared.songCacheEnabled },
-                    trailingContent = { Switch(Settings.shared.songCacheEnabled, onCheckedChange = null) },
-                )
-                StorageSliderRow(
-                    stringResource(Res.string.max_song_cache_size),
-                    "${sizeLabel(usage?.songs)}/${maxSongMb?.let(::limitLabel) ?: calculating}",
-                    songCacheLimitIndex(maxSongMb?.toInt() ?: 0).toFloat(),
-                    { requestLimit(songLimits[it.roundToInt()], type = CacheType.SONG) },
-                    songLimits.lastIndex,
-                    revision = sliderRevision,
-                    enabled = !busy && maxSongMb != null,
-                    isFirst = false,
-                    isLast = true,
-                )
             }
             DesktopStorageSection(imageTitle, listOf("image", "cache")) {
                 StorageSliderRow(

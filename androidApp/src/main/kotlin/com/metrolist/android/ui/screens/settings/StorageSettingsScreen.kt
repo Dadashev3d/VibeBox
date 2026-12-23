@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -73,9 +72,6 @@ import com.metrolist.shared.generated.resources.clear_image_cache_dialog
 import com.metrolist.shared.generated.resources.clear_music_video_cache
 import com.metrolist.shared.generated.resources.clear_music_video_cache_desc
 import com.metrolist.shared.generated.resources.clear_music_video_cache_dialog
-import com.metrolist.shared.generated.resources.clear_song_cache
-import com.metrolist.shared.generated.resources.clear_song_cache_dialog
-import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.disable
 import com.metrolist.shared.generated.resources.download_folder_access_failed
@@ -89,33 +85,25 @@ import com.metrolist.shared.generated.resources.image_cache
 import com.metrolist.shared.generated.resources.library_offline_songs
 import com.metrolist.shared.generated.resources.max_animated_artwork_cache_size
 import com.metrolist.shared.generated.resources.max_image_cache_size
-import com.metrolist.shared.generated.resources.max_song_cache_size
 import com.metrolist.shared.generated.resources.music_video_quality
 import com.metrolist.shared.generated.resources.music_video_quality_auto
 import com.metrolist.shared.generated.resources.music_video_quality_desc
 import com.metrolist.shared.generated.resources.music_video_quality_resolution
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.retry
-import com.metrolist.shared.generated.resources.select_download_directory
 import com.metrolist.shared.generated.resources.settings_download_folder_summary
-import com.metrolist.shared.generated.resources.song_cache
-import com.metrolist.shared.generated.resources.song_cache_directory
-import com.metrolist.shared.generated.resources.song_cache_location
 import com.metrolist.shared.generated.resources.song_cache_location_custom
 import com.metrolist.shared.generated.resources.song_cache_location_custom_desc
 import com.metrolist.shared.generated.resources.song_cache_location_internal
 import com.metrolist.shared.generated.resources.song_cache_location_internal_desc
 import com.metrolist.shared.generated.resources.song_cache_location_shared_media
-import com.metrolist.shared.generated.resources.song_cache_location_shared_media_desc
 import com.metrolist.shared.generated.resources.storage
 import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.ResizableImageDiskCache
-import com.metrolist.shared.storage.SongCacheLimitsMb
 import com.metrolist.shared.storage.cacheAllocationBytes
 import com.metrolist.shared.storage.imageCacheLimitOptions
-import com.metrolist.shared.storage.songCacheLimitIndex
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -149,18 +137,15 @@ fun StorageSettingsScreen(
 ) {
     val formatFileSize = rememberFileSizeFormatter()
     val context = LocalContext.current
-    var showCacheDirectory by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val audioCacheManager: AudioCacheManager = koinInject()
     val songDownloadManager: SongDownloadManager = koinInject()
     val musicVideoResolver: MusicVideoResolver = koinInject()
     val animatedArtworkService: AnimatedArtworkService = koinInject()
 
-    val songCacheTypeString = stringResource(Res.string.song_cache).lowercase()
     val imageCacheTypeString = stringResource(Res.string.image_cache).lowercase()
     val animatedCoverCacheTypeString = stringResource(Res.string.animated_artwork_cache).lowercase()
 
-    var clearSongCacheDialog by remember { mutableStateOf(false) }
     var clearImageCacheDialog by remember { mutableStateOf(false) }
     var clearDownloadsDialog by remember { mutableStateOf(false) }
     var clearAnimatedCoverCacheDialog by remember { mutableStateOf(false) }
@@ -195,13 +180,11 @@ fun StorageSettingsScreen(
     var musicVideoQuality by remember { mutableStateOf(Settings.shared.musicVideoQuality) }
 
     var deviceCapacity by remember { mutableLongStateOf(0L) }
-    var songCacheSize by remember { mutableLongStateOf(0L) }
     var imageCacheSize by remember { mutableLongStateOf(0L) }
     var isCalculatingSizes by remember { mutableStateOf(true) }
     var downloadSize by remember { mutableLongStateOf(0L) }
     var animatedCoverCacheSize by remember { mutableLongStateOf(0L) }
     var musicVideoCacheEntries by remember { mutableIntStateOf(0) }
-    var maxSongCacheSize by remember { mutableIntStateOf(Settings.shared.maxSongCacheSize) }
     var maxImageCacheSize by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
     var maxAnimatedCoverCacheSize by remember { mutableIntStateOf(Settings.shared.animatedArtworkCacheSize) }
     var cacheLimitRequestId by remember { mutableIntStateOf(0) }
@@ -242,12 +225,6 @@ fun StorageSettingsScreen(
             }
         }
 
-    val songCacheSizeText =
-        if (isCalculatingSizes) {
-            stringResource(Res.string.calculating)
-        } else {
-            formatFileSize(songCacheSize)
-        }
     val imageCacheSizeText =
         if (isCalculatingSizes) {
             stringResource(Res.string.calculating)
@@ -267,16 +244,6 @@ fun StorageSettingsScreen(
         } else {
             0f
         }
-
-    val songCacheProgress by animateFloatAsState(
-        targetValue =
-            if (maxSongCacheSize > 0 && songCacheSize > 0) {
-                (songCacheSize.toFloat() / (maxSongCacheSize * 1024 * 1024L)).coerceIn(0f, 1f)
-            } else {
-                0f
-            },
-        label = "songCacheProgress",
-    )
 
     val imageCacheProgress by animateFloatAsState(
         targetValue =
@@ -305,11 +272,6 @@ fun StorageSettingsScreen(
         label = "animatedCoverProgress",
     )
 
-    suspend fun readSongCacheSize(): Long =
-        withContext(Dispatchers.IO) {
-            audioCacheManager.getCacheSizeBytes()
-        }
-
     suspend fun readImageCacheSize(): Long =
         withContext(Dispatchers.IO) {
             imageDiskCache?.size ?: coilDir.calculateDirectorySize()
@@ -330,7 +292,6 @@ fun StorageSettingsScreen(
                         audioCacheManager.downloadDirectory().totalSpace
                     }
                 }
-            songCacheSize = readSongCacheSize()
             downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
             imageCacheSize = readImageCacheSize()
             animatedCoverCacheSize = readAnimatedCoverCacheSize()
@@ -388,7 +349,6 @@ fun StorageSettingsScreen(
         val observer =
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_RESUME) {
-                    maxSongCacheSize = Settings.shared.maxSongCacheSize
                     maxImageCacheSize = Settings.shared.maxImageCacheSize
                     maxAnimatedCoverCacheSize = Settings.shared.animatedArtworkCacheSize
                     coroutineScope.launch { refreshStorageSizes() }
@@ -398,23 +358,6 @@ fun StorageSettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    PopupVisibility(visible = clearSongCacheDialog) {
-        StorageConfirmationDialog(
-            title = stringResource(Res.string.clear_song_cache),
-            message = stringResource(Res.string.clear_song_cache_dialog),
-            onDismiss = { clearSongCacheDialog = false },
-            onConfirm = {
-                clearSongCacheDialog = false
-                launchStorageOperation {
-                    storageOperationFailed =
-                        !withContext(Dispatchers.IO) {
-                            audioCacheManager.clearCache()
-                        }
-                    refreshStorageSizes()
-                }
-            },
-        )
-    }
     PopupVisibility(visible = clearImageCacheDialog) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.clear_image_cache),
@@ -599,19 +542,6 @@ fun StorageSettingsScreen(
         )
     }
 
-    PopupVisibility(visible = showCacheDirectory) {
-        AlertDialog(
-            onDismissRequest = { showCacheDirectory = false },
-            title = { Text(stringResource(Res.string.song_cache_directory)) },
-            text = { SelectionContainer { Text(audioCacheManager.cacheDirectoryLabel()) } },
-            confirmButton = {
-                TextButton(
-                    onClick = { showCacheDirectory = false },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text(stringResource(Res.string.close)) }
-            },
-        )
-    }
 
     SettingsSubScreen(
         title = stringResource(Res.string.storage),
@@ -626,8 +556,8 @@ fun StorageSettingsScreen(
         ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 StorageSummary(
-                    usedBytes = songCacheSize + imageCacheSize + animatedCoverCacheSize,
-                    totalBytes = cacheAllocationBytes(maxSongCacheSize, maxImageCacheSize, maxAnimatedCoverCacheSize),
+                    usedBytes = imageCacheSize + animatedCoverCacheSize,
+                    totalBytes = cacheAllocationBytes(maxImageCacheSize, maxAnimatedCoverCacheSize),
                     loading = isCalculatingSizes,
                 )
             }
@@ -647,14 +577,6 @@ fun StorageSettingsScreen(
                     isFirst = true,
                     onClick = { clearDownloadsDialog = true },
                     onClickLabel = stringResource(Res.string.clear_all_downloads),
-                )
-                CacheInfoCard(
-                    icon = MetrolistIcons.Outlined.MusicNote,
-                    label = stringResource(Res.string.song_cache),
-                    sizeText = songCacheSizeText,
-                    progress = songCacheProgress,
-                    onClick = { clearSongCacheDialog = true },
-                    onClickLabel = stringResource(Res.string.clear_song_cache),
                 )
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.Image,
@@ -822,96 +744,6 @@ fun StorageSettingsScreen(
                                 title = stringResource(Res.string.clear_music_video_cache),
                                 description = stringResource(Res.string.clear_music_video_cache_desc),
                                 onClick = { clearMusicVideoCacheDialog = true },
-                            ),
-                        isFirst = false,
-                        isLast = true,
-                    )
-                }
-            }
-
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.song_cache),
-            ) {
-                val songCacheValues = SongCacheLimitsMb
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    CacheSliderCard(
-                        revision = cacheSliderRevision,
-                        title = stringResource(Res.string.max_song_cache_size),
-                        subtitle =
-                            when (maxSongCacheSize) {
-                                0 -> "$songCacheSizeText/${stringResource(Res.string.disable)}"
-                                -1 -> "$songCacheSizeText/${stringResource(Res.string.unlimited)}"
-                                else -> "$songCacheSizeText/${formatFileSize(maxSongCacheSize * 1024 * 1024L)}"
-                            },
-                        value = songCacheLimitIndex(maxSongCacheSize).toFloat(),
-                        onValueChangeFinished = {
-                            val newValue = songCacheValues[it.roundToInt()]
-                            requestCacheLimit(
-                                newValue = newValue,
-                                cacheType = songCacheTypeString,
-                                readSize = ::readSongCacheSize,
-                                updateSize = { it -> songCacheSize = it },
-                                applyLimit = {
-                                    Settings.shared.maxSongCacheSize = newValue
-                                    maxSongCacheSize = newValue
-                                    audioCacheManager.enforceCacheLimit()
-                                    songCacheSize = audioCacheManager.getCacheSizeBytes()
-                                },
-                            )
-                        },
-                        steps = songCacheValues.size - 1,
-                        enabled = !isCalculatingSizes,
-                        isFirst = true,
-                        isLast = false,
-                    )
-
-                    SettingsSubScreenItemRow(
-                        item =
-                            listChooserSettingsItem(
-                                title = stringResource(Res.string.song_cache_location),
-                                description =
-                                    when (audioCacheLocation) {
-                                        AudioCacheManager.LOCATION_SHARED_MEDIA -> {
-                                            stringResource(
-                                                Res.string.song_cache_location_shared_media_desc,
-                                            )
-                                        }
-
-                                        else -> {
-                                            stringResource(Res.string.song_cache_location_internal_desc)
-                                        }
-                                    },
-                                options = listOf(AudioCacheManager.LOCATION_INTERNAL, AudioCacheManager.LOCATION_SHARED_MEDIA),
-                                selectedOption = audioCacheLocation,
-                                optionToString = {
-                                    stringResource(
-                                        if (it ==
-                                            AudioCacheManager.LOCATION_SHARED_MEDIA
-                                        ) {
-                                            Res.string.song_cache_location_shared_media
-                                        } else {
-                                            Res.string.song_cache_location_internal
-                                        },
-                                    )
-                                },
-                                onOptionSelected = { location ->
-                                    Settings.shared.audioCacheLocation = location
-                                    audioCacheLocation = Settings.shared.audioCacheLocation
-                                },
-                            ),
-                        isFirst = false,
-                        isLast = false,
-                    )
-
-                    SettingsSubScreenItemRow(
-                        item =
-                            SettingsSubScreenItem(
-                                title = stringResource(Res.string.song_cache_directory),
-                                description = audioCacheManager.cacheDirectoryLabel(),
-                                onClick = { showCacheDirectory = true },
                             ),
                         isFirst = false,
                         isLast = true,

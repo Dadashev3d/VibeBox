@@ -13,8 +13,24 @@ import com.metrolist.android.R
 fun Context.isAndroidTv(): Boolean {
     val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
     return uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
-        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+        isTvBox(
+            hasTouchScreen = resources.configuration.touchscreen != Configuration.TOUCHSCREEN_NOTOUCH,
+            hasTelephony = packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY),
+            isComputer =
+                packageManager.hasSystemFeature(PackageManager.FEATURE_PC) ||
+                    packageManager.hasSystemFeature("org.chromium.arc"),
+            isCar = isAndroidAutomotive(),
+        )
 }
+
+/** Cheap TV boxes run plain Android and do not call themselves a TV, but nothing else lacks both a touch screen and a phone. */
+internal fun isTvBox(
+    hasTouchScreen: Boolean,
+    hasTelephony: Boolean,
+    isComputer: Boolean,
+    isCar: Boolean,
+): Boolean = !hasTouchScreen && !hasTelephony && !isComputer && !isCar
 
 internal fun isAndroidAutomotive(
     hasAutomotiveFeature: Boolean,

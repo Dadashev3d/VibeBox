@@ -218,7 +218,7 @@ class PlaylistWidgetManager(
                         duration = state.duration,
                         currentPosition = state.currentPosition,
                         quickPicks = quickPicks,
-                        schemes = schemes,
+                        schemes = schemes.forWidget(context, widgetId),
                     )
                 synchronized(this) {
                     if (lastWidgetState === state && quickPickSnapshot === picks) {
@@ -274,11 +274,12 @@ class PlaylistWidgetManager(
             views.setViewVisibility(R.id.widget_playlist_progress_container, View.INVISIBLE)
         }
 
-        views.setWidgetTint(context, R.id.widget_playlist_surface_background, schemes, ::widgetSurfaceRole)
+        views.setWidgetSurface(context, R.id.widget_playlist_surface_background, schemes)
         views.setWidgetTextColor(context, R.id.widget_playlist_song_title, schemes) { it.onSurface }
         views.setWidgetTextColor(context, R.id.widget_playlist_artist_name, schemes) { it.onSurfaceVariant }
         views.setWidgetTint(context, R.id.widget_playlist_prev_bg, schemes) { it.secondaryContainer }
         views.setWidgetTint(context, R.id.widget_playlist_next_bg, schemes) { it.secondaryContainer }
+        views.setWidgetPlateAlpha(schemes, R.id.widget_playlist_prev_bg, R.id.widget_playlist_next_bg)
         views.setWidgetTint(context, R.id.widget_playlist_prev_icon, schemes) { it.onSecondaryContainer }
         views.setWidgetTint(context, R.id.widget_playlist_next_icon, schemes) { it.onSecondaryContainer }
         views.setWidgetTint(context, R.id.widget_playlist_play_bg, schemes) { it.primary }
@@ -376,7 +377,7 @@ class PlaylistWidgetManager(
             if (controls.playbackRequested) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
 
-        views.setWidgetTint(context, R.id.widget_playlist_surface_background, schemes, ::widgetSurfaceRole)
+        views.setWidgetSurface(context, R.id.widget_playlist_surface_background, schemes)
         views.setWidgetTextColor(context, R.id.widget_playlist_compact_song_title, schemes) { it.onSurface }
         views.setWidgetTextColor(context, R.id.widget_playlist_compact_artist_name, schemes) { it.onSurfaceVariant }
         views.setWidgetTint(context, R.id.widget_playlist_compact_play_bg, schemes) { it.primary }
