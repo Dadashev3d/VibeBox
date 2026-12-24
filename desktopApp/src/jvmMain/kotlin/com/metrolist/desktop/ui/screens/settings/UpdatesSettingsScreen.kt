@@ -38,6 +38,7 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.downloading_percent
 import com.metrolist.shared.generated.resources.general
+import com.metrolist.shared.generated.resources.muzyka_check_updates
 import com.metrolist.shared.generated.resources.percent_symbol
 import com.metrolist.shared.generated.resources.settings_check_releases_summary
 import com.metrolist.shared.generated.resources.settings_release_overview
@@ -45,15 +46,12 @@ import com.metrolist.shared.generated.resources.updates_auto_check
 import com.metrolist.shared.generated.resources.updates_available_title
 import com.metrolist.shared.generated.resources.updates_changelog_preview
 import com.metrolist.shared.generated.resources.updates_changelogs
-import com.metrolist.shared.generated.resources.updates_check
 import com.metrolist.shared.generated.resources.updates_checking
 import com.metrolist.shared.generated.resources.updates_date
 import com.metrolist.shared.generated.resources.updates_error
 import com.metrolist.shared.generated.resources.updates_install
 import com.metrolist.shared.generated.resources.updates_installing_title
 import com.metrolist.shared.generated.resources.updates_last_check
-import com.metrolist.shared.generated.resources.updates_nightly_builds
-import com.metrolist.shared.generated.resources.updates_nightly_builds_desc
 import com.metrolist.shared.generated.resources.updates_no_updates
 import com.metrolist.shared.generated.resources.updates_notifications
 import com.metrolist.shared.generated.resources.updates_release_notes_title
@@ -68,7 +66,6 @@ import com.metrolist.shared.ui.update.GitHubMarkdown
 import com.metrolist.shared.ui.update.UpdateInfo
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
-import com.metrolist.shared.update.followsNightlyUpdates
 import org.jetbrains.compose.resources.stringResource
 import java.text.DateFormat
 import java.util.Date
@@ -80,7 +77,6 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
     var expandedRelease by remember { mutableStateOf<GitHubDesktopRelease?>(null) }
     val pending = UiState.availableUpdate
     val busy = UiState.isCheckingForUpdates || UiState.isDownloadingUpdate || UiState.updateManagerStarted
-    val nightlyBuilds = followsNightlyUpdates(Settings.shared.updateChannel, BuildConfig.APP_VERSION)
 
     LaunchedEffect(Unit) {
         if (!UiState.hasCheckedForUpdates) AppState.checkForUpdates()
@@ -89,6 +85,19 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
         modifier = Modifier.fillMaxSize().verticalScrollWithDrag(rememberScrollState()).padding(vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            UpdateInfo(
+                version = BuildConfig.APP_VERSION,
+                details =
+                    listOf(
+                        stringResource(Res.string.updates_last_check) to
+                            Settings.shared.lastUpdateCheckTimestamp
+                                .takeIf { it > 0 }
+                                ?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) }
+                                .orEmpty(),
+                    ),
+            )
+        }
         Material3SettingsGroup(
             colorScheme = colorScheme,
             items =
@@ -99,16 +108,21 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                             title = {
                                 Text(
                                     stringResource(
+                                        if (UiState.isCheckingForUpdates) Res.string.updates_checking else Res.string.muzyka_check_updates,
+                                    ),
+                                )
+                            },
+                            description = {
+                                Text(
+                                    stringResource(
                                         when {
-                                            UiState.isCheckingForUpdates -> Res.string.updates_checking
                                             UiState.updateCheckFailed -> Res.string.updates_error
                                             UiState.hasCheckedForUpdates && pending == null -> Res.string.updates_no_updates
-                                            else -> Res.string.updates_check
+                                            else -> Res.string.settings_check_releases_summary
                                         },
                                     ),
                                 )
                             },
-                            description = { Text(stringResource(Res.string.settings_check_releases_summary)) },
                             enabled = !busy,
                             onClick = { AppState.checkForUpdates() },
                         ),
@@ -164,19 +178,6 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                 }
             }
         }
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            UpdateInfo(
-                version = BuildConfig.APP_VERSION,
-                details =
-                    listOf(
-                        stringResource(Res.string.updates_last_check) to
-                            Settings.shared.lastUpdateCheckTimestamp
-                                .takeIf { it > 0 }
-                                ?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) }
-                                .orEmpty(),
-                    ),
-            )
-        }
         Material3SettingsGroup(
             title = stringResource(Res.string.general),
             colorScheme = colorScheme,
@@ -196,13 +197,6 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                         checked = Settings.shared.updateNotifications,
                         onClick = { Settings.shared.updateNotifications = !Settings.shared.updateNotifications },
                         trailingContent = { SettingsSwitch(checked = Settings.shared.updateNotifications) },
-                    ),
-                    Material3SettingsItem(
-                        title = { Text(stringResource(Res.string.updates_nightly_builds)) },
-                        description = { Text(stringResource(Res.string.updates_nightly_builds_desc)) },
-                        checked = nightlyBuilds,
-                        onClick = { AppState.setFollowNightlyUpdates(!nightlyBuilds) },
-                        trailingContent = { SettingsSwitch(checked = nightlyBuilds) },
                     ),
                 ),
         )

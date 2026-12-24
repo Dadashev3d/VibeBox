@@ -2928,6 +2928,10 @@ fun getEntryProvider(
                 onNavigateToLogin = { navigator.navigate(Screen.Login) },
                 onNavigateToHistory = { navigator.navigate(Screen.History) },
                 onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                onCheckForUpdates = {
+                    scope.launch { AppUpdateManager.check(context) }
+                    navigator.navigate(Screen.UpdateDetails)
+                },
             )
         }
 

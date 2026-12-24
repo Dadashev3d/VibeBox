@@ -80,6 +80,8 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.integrations
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.menu_history
+import com.metrolist.shared.generated.resources.muzyka_check_updates
+import com.metrolist.shared.generated.resources.muzyka_installed_version
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.switch_youtube_channel
@@ -112,6 +114,7 @@ fun AccountMenu(
     onNavigateToSettings: () -> Unit,
     onLogout: (onSuccess: () -> Unit) -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
+    onCheckForUpdates: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -189,6 +192,7 @@ fun AccountMenu(
                 onNavigateToIntegrations = onNavigateToIntegrations,
                 onNavigateToSettings = onNavigateToSettings,
                 onNavigateToHistory = onNavigateToHistory,
+                onCheckForUpdates = onCheckForUpdates,
                 onLogout = { onLogout(animateDismiss) },
                 isLoggingOut = isLoggingOut,
                 showStatistics = showStatistics,
@@ -228,6 +232,7 @@ internal fun AccountMenuContent(
     onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
+    onCheckForUpdates: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -354,12 +359,28 @@ internal fun AccountMenuContent(
                 iconTint = colorScheme.primary,
                 trailingContent = null,
                 first = !showIntegrations,
-                last = true,
+                last = onCheckForUpdates == null,
                 onClick = {
                     onDismiss(onNavigateToSettings)
                 },
                 focusModifier = focusModifier,
             )
+            if (onCheckForUpdates != null) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.muzyka_check_updates),
+                    subtitle = stringResource(Res.string.muzyka_installed_version, BuildConfig.APP_VERSION),
+                    icon = MetrolistIcons.Outlined.Update,
+                    iconSize = 28.dp,
+                    iconTint = colorScheme.primary,
+                    trailingContent = null,
+                    first = false,
+                    last = true,
+                    onClick = {
+                        onDismiss(onCheckForUpdates)
+                    },
+                    focusModifier = focusModifier,
+                )
+            }
         }
 
         afterMenuContent?.invoke(this, onDismiss)

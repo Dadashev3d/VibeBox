@@ -57,6 +57,8 @@
     <string name="muzyka_quality_high_note">Лучшее, что отдаёт YouTube Music</string>
     <string name="muzyka_account_sign_out">Выйти из аккаунта</string>
     <string name="muzyka_account_note">Скачанная музыка останется, даже если выйти из аккаунта.</string>
+    <string name="muzyka_check_updates">Проверить обновления</string>
+    <string name="muzyka_installed_version">Установлена версия %1$s</string>
     <string name="muzyka_account_settings">Все настройки</string>
     <string name="muzyka_search_title">Поиск</string>
     <string name="muzyka_search_placeholder">Песня или исполнитель</string>

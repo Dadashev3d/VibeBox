@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.generated.resources.Res
@@ -54,6 +55,8 @@ import com.metrolist.shared.generated.resources.muzyka_account_settings
 import com.metrolist.shared.generated.resources.muzyka_account_sign_out
 import com.metrolist.shared.generated.resources.muzyka_account_signed_in
 import com.metrolist.shared.generated.resources.muzyka_account_title
+import com.metrolist.shared.generated.resources.muzyka_check_updates
+import com.metrolist.shared.generated.resources.muzyka_installed_version
 import com.metrolist.shared.generated.resources.muzyka_login_google
 import com.metrolist.shared.generated.resources.muzyka_quality_auto
 import com.metrolist.shared.generated.resources.muzyka_quality_auto_note
@@ -84,6 +87,7 @@ fun AccountScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToHistory: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    onCheckForUpdates: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -166,6 +170,11 @@ fun AccountScreen(
         )
         LinkRow(stringResource(Res.string.menu_history), onNavigateToHistory)
         LinkRow(stringResource(Res.string.muzyka_account_settings), onNavigateToSettings)
+        LinkRow(
+            stringResource(Res.string.muzyka_check_updates),
+            onCheckForUpdates,
+            note = stringResource(Res.string.muzyka_installed_version, AppUpdateManager.currentVersion),
+        )
     }
 }
 
@@ -199,6 +208,7 @@ private fun QualityRow(
 private fun LinkRow(
     label: String,
     onClick: () -> Unit,
+    note: String? = null,
 ) {
     Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.outlineVariant).height(1.dp))
     Row(
@@ -209,7 +219,10 @@ private fun LinkRow(
             .padding(horizontal = if (LocalIsTv.current) 14.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Column(Modifier.weight(1f).padding(vertical = if (note == null) 0.dp else 10.dp)) {
+            Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            note?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) }
+        }
         Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -133,6 +133,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         buildSet {
             add(SettingsPageId.STORAGE)
             add(SettingsPageId.BACKUP_RESTORE)
+            add(SettingsPageId.UPDATES)
             add(SettingsPageId.ABOUT)
             if (devtoolsUnlocked) add(SettingsPageId.DEVTOOLS)
         }
