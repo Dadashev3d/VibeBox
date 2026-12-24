@@ -90,6 +90,7 @@ import com.metrolist.shared.generated.resources.windows_login_helper
 import com.metrolist.shared.generated.resources.youtube_login_webview_unwritable
 import com.metrolist.shared.generated.resources.youtube_signin_unavailable
 import com.metrolist.shared.playlistimport.awaitProviderCredentials
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.hasAuthCookie
@@ -275,6 +276,16 @@ fun LoginDialog(
     }
 }
 
+/**
+ * A refused sign-in stays stored in case YouTube accepts it again, so being stored does not mean that it works: the
+ * channel list would only fail with it. "Sign in" therefore always starts at Google.
+ */
+internal fun opensGoogleSignIn(
+    isSwitchingChannel: Boolean,
+    hasStoredSignIn: Boolean,
+    isSessionLive: Boolean,
+): Boolean = !isSwitchingChannel || !hasStoredSignIn || !isSessionLive
+
 @Composable
 private fun WindowsAccountContent(
     isSwitchingChannel: Boolean,
@@ -291,7 +302,15 @@ private fun WindowsAccountContent(
     var selectedAccount by remember { mutableStateOf<AccountsListResponse.Account?>(null) }
     var busy by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
-    var needsLogin by remember { mutableStateOf(!authManager.isLoggedIn) }
+    var needsLogin by remember {
+        mutableStateOf(
+            opensGoogleSignIn(
+                isSwitchingChannel = isSwitchingChannel,
+                hasStoredSignIn = authManager.isLoggedIn,
+                isSessionLive = !GlobalYouTube.innerTube.cookie.isNullOrBlank(),
+            ),
+        )
+    }
     var helperLaunchedFromPicker by remember { mutableStateOf(false) }
     var helperCompletedFromPicker by remember { mutableStateOf(false) }
     var loginUrl by remember { mutableStateOf<String?>(null) }
