@@ -95,6 +95,7 @@ object PlaybackRecoveryPolicy {
         nowMs: Long,
         resource: PlaybackResource? = null,
         positionMs: Long = 0L,
+        mediaDelivered: Boolean = false,
     ): PlaybackRecoveryDecision {
         if (!budget.canStart(nowMs) || (requiresFreshUrl(category) && budget.urlRefreshesRemaining <= 0)) {
             return PlaybackRecoveryDecision(PlaybackRecoveryAction.NONE, budget)
@@ -108,7 +109,9 @@ object PlaybackRecoveryPolicy {
                 PlaybackRecoveryAction.RETRY_SAME_URL
             }
         val freshUrlAction =
-            if (category == PlaybackFailureCategory.CDN_FORBIDDEN && !budget.playerConfigReloaded &&
+            // A URL that already gave media was built correctly: YouTube stopped honouring its token, and the same client
+            // would only be refused again. Change the client at once instead of reloading the player configuration first.
+            if (category == PlaybackFailureCategory.CDN_FORBIDDEN && !budget.playerConfigReloaded && !mediaDelivered &&
                 resource?.profileId?.endsWith("_nopo") != true
             ) {
                 PlaybackRecoveryAction.RELOAD_PLAYER_CONFIG

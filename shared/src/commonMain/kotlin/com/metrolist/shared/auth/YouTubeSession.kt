@@ -3,18 +3,34 @@ package com.metrolist.shared.auth
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.constants.DelegatedSessionDataSyncIdKey
 import com.metrolist.shared.constants.DelegatedSessionIdKey
+import com.metrolist.shared.constants.YouTubeCookieUpdatesKey
 import com.metrolist.shared.playback.PendingYouTubePlaybackReportStore
 import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.logging.YtLogger
+import kotlinx.atomicfu.locks.withLock
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object YouTubeSessionState {
     private val _showExpiredSessionNotice = MutableStateFlow<Boolean>(false)
     val showExpiredSessionNotice: StateFlow<Boolean> = _showExpiredSessionNotice.asStateFlow()
+
+    private val _sessionConfirmed = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** YouTube refused the session and then accepted it again, so data loaded in between has to be loaded anew. */
+    val sessionConfirmed: SharedFlow<Unit> = _sessionConfirmed.asSharedFlow()
+
+    internal fun notifySessionConfirmed() {
+        _sessionConfirmed.tryEmit(Unit)
+    }
 
     internal fun notifyExpiredSession() {
         YouTubeSyncState.clear()
@@ -53,6 +69,7 @@ fun InnerTube.SessionSnapshot.isVisitorPublicationOf(previous: InnerTube.Session
         previous.copy(visitorData = visitorData, generation = generation) == this
 
 internal fun invalidateYouTubeSession(innerTube: InnerTube) {
+    GlobalYouTube.sessionRecheck.cancel()
     YouTubeSyncState.clear()
     clearStoredYouTubeSession()
     innerTube.replaceSession(
@@ -74,20 +91,23 @@ private fun clearStoredYouTubeSession() {
     YtLogger
         .w("YouTubeSession", "Clearing stored YouTube session data from Settings")
     val _ = runCatching { Settings.shared.lastHomePageJson = "" }
-    Settings.shared.applyStringBatch(
-        mapOf(
-            "innerTubeCookie" to "",
-            "visitorData" to "",
-            "dataSyncId" to "",
-            DelegatedSessionIdKey to "",
-            DelegatedSessionDataSyncIdKey to "",
-            "innerTubeAuthUser" to "0",
-            "accountName" to "",
-            "accountEmail" to "",
-            "accountChannelHandle" to "",
-            "accountThumbnail" to "",
-        ),
-    )
+    YouTubeCookieUpdates.lock.withLock {
+        Settings.shared.applyStringBatch(
+            mapOf(
+                "innerTubeCookie" to "",
+                YouTubeCookieUpdatesKey to "",
+                "visitorData" to "",
+                "dataSyncId" to "",
+                DelegatedSessionIdKey to "",
+                DelegatedSessionDataSyncIdKey to "",
+                "innerTubeAuthUser" to "0",
+                "accountName" to "",
+                "accountEmail" to "",
+                "accountChannelHandle" to "",
+                "accountThumbnail" to "",
+            ),
+        )
+    }
     resetDelegatedSessionLookup()
     val _ = runCatching { Settings.shared.lastLibraryRefreshEpoch = 0L }
     val _ = runCatching { Settings.shared.lastLibraryRefreshAccount = "" }

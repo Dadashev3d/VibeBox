@@ -857,6 +857,12 @@ private fun shutdownApp(onComplete: () -> Unit) {
         WaylandScale.stopLauncherRecovery()
     }
     shutdownScope.launch {
+        val began = System.currentTimeMillis()
+        val steps = StringBuilder()
+
+        fun step(name: String) {
+            steps.append(' ').append(name).append('=').append(System.currentTimeMillis() - began)
+        }
         try {
             val _ = runCatching { DiscordRpcManager.destroy() }
             // Bounded: after a fatal error the composition may never dispose, and cleanup must still run.
@@ -864,25 +870,34 @@ private fun shutdownApp(onComplete: () -> Unit) {
                 withContext(Dispatchers.Main) { uiVisible = false }
                 uiDisposed.await()
             }
+            step("window")
             startupJob?.cancelAndJoin()
             val _ = runCatching { applicationScope.coroutineContext[Job]?.cancelAndJoin() }
+            step("jobs")
             if (startup.initialized) {
                 val deviceConnectRelease = launch { val _ = runCatching { DesktopDeviceConnect.manager.release() } }
                 val _ = runCatching { PlayerState.release() }
+                step("playback")
                 val _ = runCatching { ComposeTrayManager.cleanup() }
                 val _ = runCatching { SongCacheManager.release() }
                 val _ = runCatching { DownloadManager.release() }
+                step("storage")
                 val _ = runCatching { SystemMediaManager.shutdown() }
                 val _ = runCatching { TaskbarProgressManager.shutdown() }
                 val _ = runCatching { AppState.release() }
+                step("app")
                 val _ = runCatching { PlayerState.player.release() }
+                step("player")
                 val _ = runCatching { DesktopImageLoader.release() }
                 val _ = runCatching { SentryManager.shutdown() }
                 deviceConnectRelease.join()
+                step("devices")
             }
             val _ = runCatching { stopKoin() }
             runCatching { flushDesktopSettings() }.onFailure { it.printStackTrace() }
             DesktopNativeCrashRecovery.cleanExit()
+            step("settings")
+            AppLogger.warning("Main", "Closed in ms:$steps")
             val _ = runCatching { AppLogger.shutdown() }
         } finally {
             DesktopSingleInstance.release()

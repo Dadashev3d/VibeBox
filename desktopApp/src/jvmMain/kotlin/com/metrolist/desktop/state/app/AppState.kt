@@ -40,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import java.awt.Toolkit
@@ -56,6 +57,7 @@ object AppState {
     private var updateDownloadJob: Job? = null
     private var updateSwapJob: Job? = null
     private var announcedUpdateKey: String? = null
+    private const val QUIET_UPDATE_DELAY_MS = 6_000L
 
     private suspend fun applyReleases(releases: List<GitHubDesktopRelease>) {
         UiState.updateReleases = releases.filterNot { it.isNightly }
@@ -86,7 +88,7 @@ object AppState {
                         applyReleases(it)
                         AppLogger.info("Updates", "Newest ${it.firstOrNull()?.version}, offered ${UiState.availableUpdate?.version}")
                         UiState.hasCheckedForUpdates = true
-                        if (notify) notifyUpdateAvailable()
+                        if (notify) prepareUpdateQuietly()
                     },
                     onFailure = {
                         UiState.updateCheckFailed = true
@@ -97,6 +99,14 @@ object AppState {
                 UiState.isCheckingForUpdates = false
             }
         }
+    }
+
+    /** Downloads the update without a word, so that the window appears when only the restart is left. */
+    private fun prepareUpdateQuietly() {
+        val release = UiState.availableUpdate ?: return
+        if (!Settings.shared.updateNotifications || UiState.isDownloadingUpdate) return
+        if (UiState.updateReadyKey == release.updateKey) return notifyUpdateAvailable()
+        downloadUpdate(release, quiet = true)
     }
 
     private fun notifyUpdateAvailable() {
@@ -180,25 +190,39 @@ object AppState {
         if (UiState.updateManagerStarted) return
         UiState.updateNotice = release
         if (UiState.isDownloadingUpdate || UiState.updateReadyKey == release.updateKey) return
+        downloadUpdate(release, quiet = false)
+    }
+
+    private fun downloadUpdate(
+        release: GitHubDesktopRelease,
+        quiet: Boolean,
+    ) {
         UiState.isDownloadingUpdate = true
         UiState.updateDownloadError = null
         UiState.updateReadyKey = null
         UiState.updateProgress = 0
         updateDownloadJob =
             scope.launch {
+                var tell = false
                 try {
+                    // The first seconds belong to the start of the program.
+                    if (quiet) delay(QUIET_UPDATE_DELAY_MS)
                     installer.prepare(release) { UiState.updateProgress = it }
                     AppLogger.info("Updates", "Version ${release.version} is ready to be installed")
                     UiState.updateReadyKey = release.updateKey
-                    UiState.updateNotice = release
+                    tell = true
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     AppLogger.warning("Updates", "Version ${release.version} was not downloaded", e)
-                    UiState.updateDownloadError = updateErrorText(e)
-                    UiState.updateNotice = release
+                    // Nobody asked for a quiet download, so its failure is not an error: the window just offers the version.
+                    if (!quiet || UiState.updateNotice != null) UiState.updateDownloadError = updateErrorText(e)
+                    tell = true
                 } finally {
                     UiState.isDownloadingUpdate = false
+                }
+                if (tell) {
+                    if (quiet && UiState.updateNotice == null) notifyUpdateAvailable() else UiState.updateNotice = release
                 }
             }
     }

@@ -1,18 +1,24 @@
 package com.metrolist.desktop.ui.taskbar
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -44,10 +51,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -83,7 +92,9 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.OsUtil
 import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.WinDef.HWND
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import java.awt.Point
 import java.awt.Rectangle
@@ -95,7 +106,7 @@ import com.metrolist.desktop.generated.resources.Res as VibeBoxRes
 
 /**
  * The small player that takes over while VibeBox is minimized. It stands on the taskbar and can be dragged
- * to another edge of the screen or to the desktop, where it grows. Windows 11 lets nobody into the taskbar itself, so this is a window over it.
+ * to another edge of the screen, where it hides and leaves a small tail, or to the desktop, where it grows. Windows 11 lets nobody into the taskbar itself, so this is a window over it.
  */
 @Composable
 fun TaskbarPlayerWindow(programMinimized: Boolean) {
@@ -120,30 +131,31 @@ private fun TaskbarPlayerWindow(onLost: () -> Unit) {
         title = "VibeBox",
         visible = placement.ready && !placement.covered,
         undecorated = true,
+        // The player slides over the screen inside a window that stands still: moving or resizing the window itself flickers.
+        transparent = true,
         resizable = false,
         focusable = false,
         alwaysOnTop = true,
     ) {
         ProgramButtonHidden(placement.ready && !placement.covered)
         MetrolistTheme {
-            val colors = MaterialTheme.colorScheme
             LaunchedEffect(window) {
-                placement.attach(window, colors.outlineVariant.toArgb())
+                placement.attach(window)
                 while (placement.refresh()) delay(if (placement.dock == PlayerDock.TASKBAR) DOCK_CHECK else FREE_CHECK)
                 onLost()
             }
+            LaunchedEffect(placement.dock.isEdge) { if (placement.dock.isEdge) placement.watchEdge() }
             WindowVisibility(window) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(colors.surfaceContainerLow)
+                        .pointerInput(placement) { watchPointer(placement) }
                         .pointerInput(placement) { dragPlayer(placement) },
                 ) {
                     when (placement.dock) {
-                        PlayerDock.TASKBAR -> DockedPlayer(MetrolistIcons.Outlined.KeyboardArrowUp, 20.dp)
-                        PlayerDock.TOP -> DockedPlayer(OpenInFull, 14.dp)
-                        PlayerDock.LEFT, PlayerDock.RIGHT -> SidePlayer()
-                        PlayerDock.FREE -> FreePlayer()
+                        PlayerDock.TASKBAR -> PlayerSurface(Modifier) { DockedPlayer(MetrolistIcons.Outlined.KeyboardArrowUp, 20.dp) }
+                        PlayerDock.FREE -> PlayerSurface(Modifier) { FreePlayer() }
+                        else -> EdgePlayer(placement)
                     }
                 }
             }
@@ -174,6 +186,108 @@ private fun ProgramButtonHidden(playerVisible: Boolean) {
 private val BUTTON_CHECK = 2.seconds
 private val DOCK_CHECK = 120.milliseconds
 private val FREE_CHECK = 500.milliseconds
+private val POINTER_CHECK = 40.milliseconds
+
+@Composable
+private fun PlayerSurface(
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier
+            .fillMaxSize()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant, shape),
+    ) { content() }
+}
+
+/** The player at an edge of the screen. It slides behind the edge and out again, the window cuts off what is over the edge. */
+@Composable
+private fun BoxScope.EdgePlayer(placement: TaskbarPlayerPlacement) {
+    val dock = placement.dock
+    val hidden = placement.hidden
+    val shown = remember { Animatable(if (hidden) 0f else 1f) }
+    LaunchedEffect(hidden) {
+        if (hidden) {
+            shown.animateTo(0f, tween(SLIDE_IN, easing = LEAVE))
+            placement.showOnlyTail(true)
+        } else {
+            placement.showOnlyTail(false)
+            shown.animateTo(1f, tween(SLIDE_OUT, easing = SLIDE))
+        }
+    }
+    val away by remember { derivedStateOf { shown.value == 0f } }
+    val still by remember { derivedStateOf { shown.value == 1f } }
+    val gap = TaskbarPlayerLayout.GAP.dp
+    if (!away) {
+        val inset =
+            when (dock) {
+                PlayerDock.LEFT -> Modifier.padding(start = gap)
+                PlayerDock.RIGHT -> Modifier.padding(end = gap)
+                else -> Modifier.padding(top = gap)
+            }
+        Box(
+            inset.fillMaxSize().graphicsLayer {
+                val rest = 1f - shown.value
+                when (dock) {
+                    PlayerDock.LEFT -> translationX = -rest * (size.width + gap.toPx())
+                    PlayerDock.RIGHT -> translationX = rest * (size.width + gap.toPx())
+                    else -> translationY = -rest * (size.height + gap.toPx())
+                }
+            },
+        ) {
+            PlayerSurface(Modifier) { if (dock == PlayerDock.TOP) DockedPlayer(OpenInFull, 14.dp) else SidePlayer() }
+            // The second click of a double click on the tail must not land on a button that has just come under the pointer.
+            if (!still || placement.calledByClick) Box(Modifier.matchParentSize().pointerInput(Unit) {})
+        }
+    }
+    if (!still) EdgeTail(dock) { (1f - shown.value * 2.5f).coerceIn(0f, 1f) }
+}
+
+private const val SLIDE_OUT = 240
+private const val SLIDE_IN = 220
+private val SLIDE = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+/** Does not slow down at the end, otherwise a thin line of the player hangs at the edge. */
+private val LEAVE = CubicBezierEasing(0.4f, 0f, 0.8f, 0.8f)
+
+/** What is left of the hidden player: a small quiet tab with the mark of VibeBox. */
+@Composable
+private fun BoxScope.EdgeTail(
+    dock: PlayerDock,
+    visible: () -> Float,
+) {
+    val round = 8.dp
+    val over = 1.dp
+    val depth = TaskbarPlayerLayout.TAIL_DEPTH.dp
+    val length = TaskbarPlayerLayout.TAIL_LENGTH.dp
+    val colors = MaterialTheme.colorScheme
+    val shape =
+        when (dock) {
+            PlayerDock.LEFT -> RoundedCornerShape(topEnd = round, bottomEnd = round)
+            PlayerDock.RIGHT -> RoundedCornerShape(topStart = round, bottomStart = round)
+            else -> RoundedCornerShape(bottomStart = round, bottomEnd = round)
+        }
+    // The tab begins behind the edge, so its outline has no line along the edge.
+    val place =
+        when (dock) {
+            PlayerDock.LEFT -> Modifier.align(Alignment.CenterStart).offset(x = -over).size(depth + over, length)
+            PlayerDock.RIGHT -> Modifier.align(Alignment.CenterEnd).offset(x = over).size(depth + over, length)
+            else -> Modifier.align(Alignment.TopCenter).offset(y = -over).size(length, depth + over)
+        }
+    Box(
+        place
+            .graphicsLayer { alpha = visible() }
+            .clip(shape)
+            .background(colors.surfaceContainerHigh.copy(alpha = 0.78f))
+            .border(Dp.Hairline, colors.outlineVariant.copy(alpha = 0.7f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(VibeBoxMark, null, Modifier.size(12.dp), tint = colors.onSurfaceVariant.copy(alpha = 0.9f))
+    }
+}
 
 /** Moves the real window. The numbers are physical pixels, the same as Windows uses, so 125% needs no rounding tricks. */
 internal class TaskbarPlayerPlacement {
@@ -194,18 +308,29 @@ internal class TaskbarPlayerPlacement {
 
     private var handle: HWND? = null
     private var grip: Offset? = null
+    private var peek by mutableStateOf(EdgePeek.arrived(now()))
+    private var pointer: Point? = null
+    private var pressed = false
+    private val pointerMoved = Channel<Unit>(Channel.CONFLATED)
+    private var onlyTail = false
+    private var clip: Rectangle? = null
+
+    /** The player is behind the edge or on its way there. */
+    val hidden: Boolean get() = dock.isEdge && !peek.out
+
+    /** A click on the tail called the player, a second one may follow. */
+    var calledByClick by mutableStateOf(false)
+        private set
     val isDragged: Boolean get() = grip != null
     private val onTaskbar: Boolean get() = dock == PlayerDock.TASKBAR
 
-    fun attach(
-        window: ComposeWindow,
-        borderRgb: Int,
-    ) {
+    fun attach(window: ComposeWindow) {
         if (!window.isDisplayable) window.addNotify()
         val handle = HWND(Pointer(window.windowHandle))
         this.handle = handle
-        WindowsTaskbarPlacement.prepare(handle, borderRgb)
+        WindowsTaskbarPlacement.prepare(handle)
         place()
+        peek = EdgePeek.arrived(now())
         ready = true
     }
 
@@ -245,15 +370,81 @@ internal class TaskbarPlayerPlacement {
                 if (dock == PlayerDock.FREE || workArea == null) {
                     TaskbarPlayerLayout.free(left, top, scale, workArea)
                 } else {
-                    TaskbarPlayerLayout.atEdge(dock, left, top, scale, workArea)
+                    TaskbarPlayerLayout.edgeWindow(dock, TaskbarPlayerLayout.atEdge(dock, left, top, scale, workArea), scale)
                 }
             }
         WindowsTaskbarPlacement.move(handle, area)
+        updateClip()
+    }
+
+    /** Brings the player out and hides it again for as long as it stands at an edge. */
+    suspend fun watchEdge() {
+        while (true) {
+            val area = handle?.let(WindowsTaskbarPlacement::bounds)
+            if (area != null) {
+                val seen = if (peek.out) area else TaskbarPlayerLayout.tail(dock, area, WindowsTaskbarPlacement.scaleOf(handle ?: return))
+                val inside = (WindowsTaskbarPlacement.cursor() ?: pointer)?.let(seen::contains) == true
+                val before = peek
+                peek = before.next(now(), inside, held = pressed || isDragged)
+                if (!before.out && peek.out && pressed) calledByClick = true
+            }
+            if (calledByClick && !pressed) {
+                delay(DOUBLE_CLICK)
+                calledByClick = false
+            } else if (peek.out || peek.due != null) {
+                delay(POINTER_CHECK)
+            } else {
+                withTimeoutOrNull(FREE_CHECK) { pointerMoved.receive() }
+            }
+        }
+    }
+
+    /** [at] is a point of the window, null when the pointer has left it. */
+    fun pointerAt(
+        at: Offset?,
+        pressed: Boolean,
+    ) {
+        this.pressed = pressed
+        pointer = at?.let { place -> windowOrigin()?.let { Point(it.x + place.x.toInt(), it.y + place.y.toInt()) } }
+        pointerMoved.trySend(Unit)
+    }
+
+    /** The hidden player must not catch clicks around its tail. */
+    fun showOnlyTail(only: Boolean) {
+        onlyTail = only
+        updateClip()
+    }
+
+    private fun updateClip() {
+        val handle = handle ?: return
+        val wanted =
+            if (onlyTail && hidden) {
+                val size = WindowsTaskbarPlacement.bounds(handle)?.size ?: return
+                TaskbarPlayerLayout.tail(dock, Rectangle(size), WindowsTaskbarPlacement.scaleOf(handle))
+            } else {
+                null
+            }
+        if (wanted == clip) return
+        clip = wanted
+        WindowsTaskbarPlacement.clip(handle, wanted)
+    }
+
+    /** The player itself, without the strip between it and the edge of the screen. */
+    private fun playerArea(): Rectangle? {
+        val handle = handle ?: return null
+        return WindowsTaskbarPlacement.bounds(handle)?.let { TaskbarPlayerLayout.playerIn(dock, it, WindowsTaskbarPlacement.scaleOf(handle)) }
     }
 
     fun startDrag(cursor: Point) {
-        val area = handle?.let(WindowsTaskbarPlacement::bounds) ?: return
-        grip = Offset((cursor.x - area.x) / area.width.toFloat(), (cursor.y - area.y) / area.height.toFloat())
+        val area = playerArea() ?: return
+        // The tail lies a little outside of the player.
+        grip =
+            Offset(
+                ((cursor.x - area.x) / area.width.toFloat()).coerceIn(0f, 1f),
+                ((cursor.y - area.y) / area.height.toFloat()).coerceIn(0f, 1f),
+            )
+        peek = peek.next(now(), inside = true, held = true)
+        onlyTail = false
     }
 
     fun drag(cursor: Point) {
@@ -282,16 +473,22 @@ internal class TaskbarPlayerPlacement {
                     TaskbarPlayerLayout.free(left(size.width), top(size.height), scale, workArea)
                 } else {
                     val small = TaskbarPlayerLayout.atEdge(edge, 0, 0, scale, workArea)
-                    TaskbarPlayerLayout.atEdge(edge, left(small.width), top(small.height), scale, workArea)
+                    TaskbarPlayerLayout.edgeWindow(
+                        edge,
+                        TaskbarPlayerLayout.atEdge(edge, left(small.width), top(small.height), scale, workArea),
+                        scale,
+                    )
                 }
             }
         WindowsTaskbarPlacement.move(handle, area)
+        updateClip()
     }
 
     fun endDrag() {
         if (grip == null) return
         grip = null
-        val area = handle?.let(WindowsTaskbarPlacement::bounds) ?: return
+        peek = EdgePeek.arrived(now())
+        val area = playerArea() ?: return
         Settings.shared.taskbarPlayerFree = !onTaskbar
         Settings.shared.taskbarPlayerEdge = if (onTaskbar || dock == PlayerDock.FREE) "" else dock.name
         if (onTaskbar) {
@@ -302,6 +499,19 @@ internal class TaskbarPlayerPlacement {
     }
 
     fun windowOrigin(): Point? = handle?.let(WindowsTaskbarPlacement::bounds)?.location
+
+    private fun now() = System.nanoTime() / 1_000_000
+}
+
+/** Sees every event before the buttons do and takes none of them. */
+private suspend fun PointerInputScope.watchPointer(placement: TaskbarPlayerPlacement) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull() ?: continue
+            placement.pointerAt(change.position.takeIf { event.type != PointerEventType.Exit }, event.changes.any { it.pressed })
+        }
+    }
 }
 
 private suspend fun PointerInputScope.dragPlayer(placement: TaskbarPlayerPlacement) {
@@ -568,6 +778,24 @@ private fun PlayerWave(modifier: Modifier) {
 }
 
 private val WAVE_STEP = 100.milliseconds
+
+/** The mark of VibeBox in one colour, the same drawing as ic_launcher_monochrome of the phone. */
+private val VibeBoxMark: ImageVector by lazy {
+    val ink = SolidColor(Color.Black)
+
+    fun nodes(path: String) = PathParser().parsePathString(path).toNodes()
+    ImageVector
+        .Builder("VibeBoxMark", 24.dp, 24.dp, 64f, 64f)
+        .addGroup(translationX = -22f, translationY = -20f)
+        .addPath(nodes("M54 40.6L67.5 48.5L54 56.4L40.5 48.5Z"), fill = ink, stroke = ink, strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round)
+        .addPath(nodes("M38 52.9L51.5 60.7V75.4L38 67.6Z"), fill = ink, stroke = ink, strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round)
+        .addPath(nodes("M56.5 60.7L70 52.9V67.6L56.5 75.4Z"), fill = ink, stroke = ink, strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round)
+        .addPath(nodes("M29 49.5A25 23 0 0 1 79 49.5"), stroke = ink, strokeLineWidth = 5.5f, strokeLineCap = StrokeCap.Round)
+        .addPath(nodes("M23 56.7A5.75 5.75 0 0 1 34.5 56.7V65.3A5.75 5.75 0 0 1 23 65.3Z"), fill = ink)
+        .addPath(nodes("M73.5 56.7A5.75 5.75 0 0 1 85 56.7V65.3A5.75 5.75 0 0 1 73.5 65.3Z"), fill = ink)
+        .clearGroup()
+        .build()
+}
 
 /** Two arrows that pull the small player out to the full program. */
 private val OpenInFull: ImageVector by lazy {

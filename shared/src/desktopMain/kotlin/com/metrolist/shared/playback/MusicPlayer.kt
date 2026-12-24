@@ -2,6 +2,7 @@ package com.metrolist.shared.playback
 
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
+import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.deviceconnect.DeviceConnectControllerClock
@@ -17,6 +18,8 @@ import com.metrolist.shared.playback.ffmpeg.CapturedPlaybackStream
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
+import com.metrolist.shared.playback.ffmpeg.OutputKeepAlive
+import com.metrolist.shared.playback.ffmpeg.SabrHeadStart
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.playback.ffmpeg.directMediaHttpClient
 import com.metrolist.shared.playback.ffmpeg.isAudioOutputUnavailable
@@ -170,6 +173,7 @@ class MusicPlayer(
     @Volatile
     private var audioPlayer: AudioPlayer
     private var nextPlayer: AudioPlayer? = null
+    private val sabrHeadStart by lazy { SabrHeadStart(scope) }
 
     // The previous main player while it fades out under the promoted incoming track.
     private class FadingOutPlayer(
@@ -780,7 +784,7 @@ class MusicPlayer(
         resource: PlaybackResource,
         startPaused: Boolean = false,
     ) {
-        play(song, resource, expectedPendingTransitionId = null, startPaused = startPaused)
+        play(song, resource.joiningSabrStart(), expectedPendingTransitionId = null, startPaused = startPaused)
     }
 
     fun playPending(
@@ -789,7 +793,7 @@ class MusicPlayer(
         pendingTransitionId: Long,
         startPaused: Boolean = false,
         shouldCommit: () -> Boolean = { true },
-    ): Boolean = play(song, resource, expectedPendingTransitionId = pendingTransitionId, startPaused, shouldCommit)
+    ): Boolean = play(song, resource.joiningSabrStart(), expectedPendingTransitionId = pendingTransitionId, startPaused, shouldCommit)
 
     private fun play(
         song: SongItem,
@@ -1350,6 +1354,7 @@ class MusicPlayer(
     fun beginPendingPlayback(song: SongItem): Long = stopPlayback(replacementSong = song)
 
     private fun stopPlayback(replacementSong: SongItem?): Long {
+        if (replacementSong != null) OutputKeepAlive.shared?.touch()
         controllerClock = null
         finishFadingOut()
         cancelNext()
@@ -2549,9 +2554,9 @@ class MusicPlayer(
         mediaSize: Long,
         recoveryState: RecoveryState,
         renew: suspend (PlaybackResource, SongItem, PlaybackRecoveryAction, () -> Unit) -> PlaybackResource?,
-    ): suspend () -> Pair<String, Map<String, String>>? {
+    ): suspend (Boolean) -> Pair<String, Map<String, String>>? {
         var current = initial
-        return renewal@{
+        return renewal@{ mediaDelivered ->
             val nowMs = System.nanoTime() / 1_000_000L
             val positionMs = owner.getCurrentPosition()
             val category = PlaybackFailureCategory.CDN_FORBIDDEN
@@ -2561,7 +2566,7 @@ class MusicPlayer(
                     if (recoveryStates[owner] !== recoveryState) return@renewal null
                     if (recoveryState.candidateAdmissionClosed && owner !== audioPlayer) return@renewal null
                     val previous = recoveryState.budget
-                    val decision = recoveryState.decide(category, nowMs, current, positionMs)
+                    val decision = recoveryState.decide(category, nowMs, current, positionMs, mediaDelivered)
                     if (decision.action == PlaybackRecoveryAction.NONE) return@renewal null
                     val reserved = decision.budget.consumeRequest()
                     recoveryState.budget = reserved
@@ -2683,21 +2688,40 @@ class MusicPlayer(
             musicVideoPositionMap = video.musicVideoPositionMap,
         )
 
+    /** Takes the first seconds of a song that will probably be played next. Direct streams are prepared by the song cache. */
+    fun prepareSabrStart(resource: PlaybackResource) {
+        val bootstrap = resource.sabrBootstrap ?: return
+        sabrHeadStart.prepare(bootstrap, resource.playbackTracking?.clientPlaybackNonce) { position ->
+            resource.sabrChunks(bootstrap, 0L, position)
+        }
+    }
+
+    /** Every resolve gets a new nonce. A song whose stream is already open keeps the one that stream was opened with. */
+    private fun PlaybackResource.joiningSabrStart(): PlaybackResource =
+        sabrBootstrap?.let(sabrHeadStart::claimNonce)?.let(::withClientPlaybackNonce) ?: this
+
+    private fun PlaybackResource.sabrChunks(
+        bootstrap: SabrBootstrap,
+        initialPlayerTimeMs: Long,
+        playbackPositionMs: () -> Long,
+    ) = sabrAudioPlaybackChunks(
+        httpClient = GlobalYouTube.client,
+        bootstrap = bootstrap,
+        tokenSupplier = sabrTokenSupplier,
+        onAttestationPending = onSabrAttestationPending,
+        playbackPositionMs = playbackPositionMs,
+        initialPlayerTimeMs = initialPlayerTimeMs,
+        logger = MetrolistInnerTubeLogger,
+    )
+
     private fun PlaybackResource.sabrInputStream(): SabrInputStream? {
         val bootstrap = sabrBootstrap ?: return null
         return SabrInputStream(
             mediaSize = bootstrap.contentLengthBytes ?: contentLengthBytes,
             expectedDurationMs = bootstrap.durationMs,
             streamFactory = { initialPlayerTimeMs, playbackPositionMs ->
-                sabrAudioPlaybackChunks(
-                    httpClient = GlobalYouTube.client,
-                    bootstrap = bootstrap,
-                    tokenSupplier = sabrTokenSupplier,
-                    onAttestationPending = onSabrAttestationPending,
-                    playbackPositionMs = playbackPositionMs,
-                    initialPlayerTimeMs = initialPlayerTimeMs,
-                    logger = MetrolistInnerTubeLogger,
-                )
+                val prepared = if (initialPlayerTimeMs == 0L) sabrHeadStart.take(bootstrap, playbackPositionMs) else null
+                prepared ?: sabrChunks(bootstrap, initialPlayerTimeMs, playbackPositionMs)
             },
         )
     }
@@ -2750,6 +2774,7 @@ class MusicPlayer(
             nowMs: Long,
             resource: PlaybackResource?,
             positionMs: Long,
+            mediaDelivered: Boolean = false,
         ): PlaybackRecoveryDecision =
             PlaybackRecoveryPolicy
                 .decide(
@@ -2758,6 +2783,7 @@ class MusicPlayer(
                     nowMs,
                     resource,
                     positionMs,
+                    mediaDelivered,
                 ).also { budget = it.budget }
     }
 

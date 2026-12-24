@@ -79,7 +79,8 @@ class HttpRangeInputStream(
     private val targetRequestDurationMs: Long? = null,
     // Returns a new URL and headers for the same media bytes after the server rejected the current URL
     // with HTTP 403, or null when there is none. Lets playback continue without reopening the decoder.
-    private val renewUrl: (suspend () -> Pair<String, Map<String, String>>?)? = null,
+    /** Gets a new URL after HTTP 403. The argument tells whether the refused URL had already delivered media. */
+    private val renewUrl: (suspend (Boolean) -> Pair<String, Map<String, String>>?)? = null,
 ) : InputStream(),
     SeekableMediaInput,
     PlaybackPositionInput {
@@ -93,6 +94,9 @@ class HttpRangeInputStream(
     private var mediaRequest = MediaRequest(url, requestHeaders)
     private val renewalLock = Mutex()
     private var renewalsLeft = MAX_URL_RENEWALS
+
+    @Volatile
+    private var deliveredUrl: String? = null
 
     private val prefetchScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val chunkSemaphore = Semaphore(MAX_CONCURRENT_CHUNK_REQUESTS)
@@ -567,6 +571,7 @@ class HttpRangeInputStream(
                         " elapsed=${"%.2f".format(elapsedSec)}s totalSize=$mediaSize",
                 )
                 failure = null
+                if (bytes.isNotEmpty()) deliveredUrl = requestUrl
                 return bytes
             } catch (e: CancellationException) {
                 throw e
@@ -647,7 +652,7 @@ class HttpRangeInputStream(
             renewalsLeft--
             val renewed =
                 try {
-                    renew()
+                    renew(deliveredUrl == failedUrl)
                 } catch (e: CancellationException) {
                     // A cancelled prefetch did not finish this renewal; leave the slot for the next 403.
                     renewalsLeft++

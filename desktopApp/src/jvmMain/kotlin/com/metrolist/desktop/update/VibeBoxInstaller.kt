@@ -63,6 +63,7 @@ internal class VibeBoxInstaller(
             val asset = release.windowsFile ?: throw UpdateException(UpdateFailure.BROKEN_FILE, "No Windows file in ${release.tagName}")
             val root = appDirectory ?: throw UpdateException(UpdateFailure.FOLDER, "The program folder is unknown")
             val stage = root.resolve(STAGE_NAME)
+            if (isPrepared(stage, asset, release.version)) return@withLock
             try {
                 stage.deleteTree()
                 Files.createDirectories(stage)
@@ -80,6 +81,7 @@ internal class VibeBoxInstaller(
                 onProgress(null)
                 // The antivirus checks every new file when it is first read. Better here than while the new version opens.
                 FastStart.readAll(target)
+                Files.writeString(stage.resolve(READY_NAME), asset.digest.orEmpty())
             } catch (e: Throwable) {
                 val _ = runCatching { stage.deleteTree() }
                 // A cancelled call ends as an I/O error; report the cancellation instead.
@@ -88,6 +90,17 @@ internal class VibeBoxInstaller(
             }
         }
     }
+
+    /** The files were unpacked and checked before, and the program was closed without installing them. */
+    private fun isPrepared(
+        stage: Path,
+        asset: GitHubDesktopAsset,
+        version: String,
+    ): Boolean =
+        runCatching {
+            val ready = Files.readString(stage.resolve(READY_NAME))
+            ready.isNotEmpty() && ready == asset.digest && checkVersion(stage.resolve("new"), version).let { true }
+        }.getOrDefault(false)
 
     /**
      * Puts the new version together from the files that are already here and the changed parts of the archive. Returns false
@@ -289,8 +302,13 @@ internal class VibeBoxInstaller(
     suspend fun finishPrevious(): Boolean =
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                val _ = runCatching { stage?.deleteTree() }
                 val failed = runCatching { Files.readString(resultFile).trim() != "ok" }.getOrDefault(false)
+                val waiting =
+                    stage != null && Files.isRegularFile(stage.resolve(READY_NAME)) &&
+                        REQUIRED_FILES.all { Files.isRegularFile(stage.resolve("new").resolve(it)) }
+                if (failed || !waiting) {
+                    val _ = runCatching { stage?.deleteTree() }
+                }
                 val _ = runCatching { Files.deleteIfExists(resultFile) }
                 failed
             }
@@ -301,6 +319,9 @@ internal class VibeBoxInstaller(
         private const val PROGRAM_EXE = "VibeBox.exe"
         private const val PROGRAM_CONFIG = "app/VibeBox.cfg"
         private const val SCRIPT_NAME = "apply.bat"
+
+        /** Written last, holds the digest of the archive the files in the stage belong to. */
+        private const val READY_NAME = "ready.txt"
         private const val SPARE_BYTES = 100L * 1024 * 1024
         private val PROGRAM_FILES = setOf(PROGRAM_EXE, "app", "runtime")
         private val REQUIRED_FILES = listOf(PROGRAM_EXE, PROGRAM_CONFIG, "runtime/lib/modules", "runtime/bin/server/jvm.dll")
@@ -383,8 +404,9 @@ internal class VibeBoxInstaller(
             :gone_try
             tasklist /fi "PID eq %1" /fo csv /nh 2>nul | find "%1" >nul || exit /b 0
             set /a N+=1
-            if %N% geq 30 exit /b 1
-            ping -n 2 127.0.0.1 >nul
+            if %N% geq 60 exit /b 1
+            rem tasklist itself takes a moment, so the first tries need no pause
+            if %N% geq 30 ping -n 2 127.0.0.1 >nul
             goto gone_try
             :mv
             set /a N=0
@@ -394,7 +416,7 @@ internal class VibeBoxInstaller(
             set /a N+=1
             if %N% geq %3 call :log cannot move %1
             if %N% geq %3 exit /b 1
-            ping -n 2 127.0.0.1 >nul
+            if %N% leq 3 (tasklist /fi "PID eq 0" >nul 2>nul) else ping -n 2 127.0.0.1 >nul
             goto mv_try
             :log
             >>"%VB_CACHE%\update.log" echo %time% %*

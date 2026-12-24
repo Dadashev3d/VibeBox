@@ -996,10 +996,12 @@ fun M3ExpressiveSearchBar(
         }
     }
 
-    val animatedWidth by animateDpAsState(
-        targetValue = if (isSearchFocused) searchWidth + 36.dp else searchWidth,
+    // Only the focus is animated. A width that also springs after every resize redraws the whole bar for half a second.
+    val focusWidth by animateDpAsState(
+        targetValue = if (isSearchFocused) 36.dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.75f, stiffness = 350f),
     )
+    val animatedWidth = searchWidth + focusWidth
 
     val shortcutBadgeText = if (OsUtil.isMac) "⌘K" else "Ctrl+K"
 

@@ -15,6 +15,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.innertubex.utils.sanitizeCookieString
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.YouTubeSyncState
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.settings.Settings
@@ -43,6 +44,15 @@ object AuthState {
         scope.launch {
             GlobalYouTube.innerTube.sessionFlow.collect { session ->
                 if (session.delegatedSessionId != null && isSignedIn) PlayerState.refreshHistory()
+            }
+        }
+        scope.launch {
+            // The library reloads itself.
+            YouTubeSessionState.sessionConfirmed.collect {
+                if (!isSignedIn) return@collect
+                profilePicUrl = Settings.shared.accountThumbnail
+                PlayerState.refreshHistory()
+                HomeState.fetchHomeData()
             }
         }
     }
@@ -94,6 +104,7 @@ object AuthState {
                 "hasDataSyncId=${Settings.shared.dataSyncId.isNotBlank()} authUser=${Settings.shared.innerTubeAuthUser}",
         )
         if (Settings.shared.credentialsPending) return
+        AuthManager().applyRenewedCookies()
         val cookies = Settings.shared.innerTubeCookie
         val visitorData = Settings.shared.visitorData
         val dataSyncId = Settings.shared.dataSyncId

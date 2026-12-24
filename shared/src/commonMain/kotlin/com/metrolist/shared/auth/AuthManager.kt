@@ -8,6 +8,7 @@ import com.metrolist.innertubex.utils.sanitizeCookieString
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.constants.DelegatedSessionDataSyncIdKey
 import com.metrolist.shared.constants.DelegatedSessionIdKey
+import com.metrolist.shared.constants.YouTubeCookieUpdatesKey
 import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
@@ -227,6 +228,7 @@ class AuthManager {
         authUser: String,
         resolvedDelegatedSessionId: String?,
     ) {
+        GlobalYouTube.sessionRecheck.cancel()
         YouTubeSessionState.dismissExpiredSessionNotice()
         YouTubeSyncState.clear()
         LibraryDeletionTracker.clear()
@@ -246,22 +248,26 @@ class AuthManager {
                     // Keychain writes can fail separately, so invalidate the old association before replacing its page.
                     Settings.shared.delegatedSessionDataSyncId = ""
                 }
-                Settings.shared.applyStringBatch(
-                    buildMap {
-                        put("innerTubeCookie", sanitizedCookie)
-                        put("visitorData", visitorData)
-                        put("dataSyncId", dataSyncId)
-                        put("innerTubeAuthUser", sanitizedAuthUser)
-                        put("accountName", accountInfo.name)
-                        put("accountEmail", accountInfo.email.orEmpty())
-                        put("accountChannelHandle", accountInfo.channelHandle.orEmpty())
-                        put("accountThumbnail", accountInfo.thumbnailUrl.orEmpty())
-                        if (hasResolvedDelegation) {
-                            put(DelegatedSessionIdKey, resolvedDelegatedSessionId)
-                            put(DelegatedSessionDataSyncIdKey, dataSyncId)
-                        }
-                    },
-                )
+                YouTubeCookieUpdates.lock.withLock {
+                    Settings.shared.applyStringBatch(
+                        buildMap {
+                            // Another channel of the same sign-in keeps the renewed cookies.
+                            if (sanitizedCookie != Settings.shared.innerTubeCookie) put(YouTubeCookieUpdatesKey, "")
+                            put("innerTubeCookie", sanitizedCookie)
+                            put("visitorData", visitorData)
+                            put("dataSyncId", dataSyncId)
+                            put("innerTubeAuthUser", sanitizedAuthUser)
+                            put("accountName", accountInfo.name)
+                            put("accountEmail", accountInfo.email.orEmpty())
+                            put("accountChannelHandle", accountInfo.channelHandle.orEmpty())
+                            put("accountThumbnail", accountInfo.thumbnailUrl.orEmpty())
+                            if (hasResolvedDelegation) {
+                                put(DelegatedSessionIdKey, resolvedDelegatedSessionId)
+                                put(DelegatedSessionDataSyncIdKey, dataSyncId)
+                            }
+                        },
+                    )
+                }
             }
             if (migrateCookieLikes) {
                 SongLikeState.migrateCookieOrderAccount(sanitizedCookie, sanitizedAuthUser, dataSyncId, commitBatch)
@@ -512,7 +518,15 @@ class AuthManager {
         return false
     }
 
+    /** Moves cookies that YouTube renewed into the stored sign-in. Does nothing while a session is live. */
+    fun applyRenewedCookies() = YouTubeCookieUpdates.applyIfSignedOut()
+
+    /** Asks YouTube about the stored sign-in without touching the live session. */
+    internal suspend fun checkStoredSession(): SignInCheck =
+        candidateRepository(YouTubeCookieUpdates.renewedCookie(), visitorData, dataSyncId, authUser).checkSignIn()
+
     fun restorePersistedSession() {
+        applyRenewedCookies()
         syncToInnerTube(
             cookie = Settings.shared.innerTubeCookie,
             visitorData = Settings.shared.visitorData,

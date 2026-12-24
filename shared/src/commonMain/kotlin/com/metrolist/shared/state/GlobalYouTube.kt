@@ -6,7 +6,12 @@ import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.models.YouTubeLocale
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.YouTubeCookieUpdates
+import com.metrolist.shared.auth.YouTubeSessionRecheck
+import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.replaceSessionWithStoredDelegation
+import com.metrolist.shared.auth.requestDelegatedSessionResolution
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.OfflineSongAvailability
 import com.metrolist.shared.network.createHttpClient
@@ -15,6 +20,9 @@ import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -67,7 +75,30 @@ object GlobalYouTube {
             ::currentStreamResolver,
             databaseProvider = { KoinPlatform.getKoinOrNull()?.getOrNull<MusicDatabase>() },
             offlineSongAvailabilityProvider = { KoinPlatform.getKoinOrNull()?.getOrNull<OfflineSongAvailability>() },
+            onSessionRejected = ::recheckSession,
         )
+    internal val sessionRecheck: YouTubeSessionRecheck =
+        YouTubeSessionRecheck(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            innerTube = innerTube,
+            checkLive = repository::checkSignIn,
+            checkStored = { AuthManager().checkStoredSession() },
+            hasRenewedCookies = YouTubeCookieUpdates::isPending,
+            restoreStored = { AuthManager().restorePersistedSession() },
+            onSignedOut = {
+                repository.lastAccountInfo = null
+                YouTubeSessionState.notifyExpiredSession()
+            },
+            refresh = {
+                requestDelegatedSessionResolution()
+                val _ = AuthManager().fetchAndSaveAccountInfo()
+                SongLikeState.refreshLikesFromRemoteAsync()
+                YouTubeSessionState.notifySessionConfirmed()
+            },
+        )
+
+    private fun recheckSession(session: InnerTube.SessionSnapshot) = sessionRecheck.suspect(session)
+
     private val playbackSessionGenerationCounter = atomic(0L)
     val playbackSessionGeneration: Long get() = playbackSessionGenerationCounter.value
 
@@ -146,6 +177,7 @@ object GlobalYouTube {
     const val SYSTEM = "SYSTEM"
 
     suspend fun close() {
+        sessionRecheck.cancel()
         currentStreamResolver()?.close()
         val _ = runCatching { KoinPlatform.getKoinOrNull()?.getOrNull<YouTubeCipherService>()?.dispose() }
         val _ = runCatching { KoinPlatform.getKoinOrNull()?.getOrNull<TokenProvider>()?.close() }

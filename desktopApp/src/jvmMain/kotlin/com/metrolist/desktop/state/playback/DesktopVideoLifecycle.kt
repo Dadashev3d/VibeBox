@@ -278,6 +278,8 @@ internal class DesktopVideoLifecycle(
                         videoPlaybackResource = resource
                         val ready =
                             if (wantsVideo) {
+                                // A clip that was playing as audio only keeps its sound and just gains the picture.
+                                if (!shouldSwitchToCounterpartAudio(song.id, resource)) player.attachPlaybackResource(resource)
                                 switchToVideoAudio(song, resource).also { switched ->
                                     if (switched) instanceId = player.currentPlaybackInstanceId
                                 }

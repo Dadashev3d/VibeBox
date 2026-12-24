@@ -8,11 +8,13 @@ import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
 import com.metrolist.shared.constants.RemoteApiClientsKey
 import com.metrolist.shared.constants.SonosphereTokenKey
 import com.metrolist.shared.constants.TealAppPasswordKey
+import com.metrolist.shared.constants.YouTubeCookieUpdatesKey
 
 internal val secureSettingsKeys =
     setOf(
         DiscordPendingAuthSessionKey,
         "innerTubeCookie",
+        YouTubeCookieUpdatesKey,
         "visitorData",
         "dataSyncId",
         DelegatedSessionIdKey,

@@ -1,5 +1,6 @@
 package com.metrolist.shared.network
 
+import com.metrolist.shared.auth.YouTubeCookieRenewal
 import com.metrolist.shared.youtube.playback.ExtractionHttpCooldown
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
@@ -81,6 +82,7 @@ actual fun createHttpClient(): HttpClient =
     HttpClient(sharedHttpEngine) {
         install(HttpFailureLog) { transportHandledByEngine = true }
         install(ExtractionHttpCooldown)
+        install(YouTubeCookieRenewal)
         install(ContentNegotiation) {
             json(
                 Json {

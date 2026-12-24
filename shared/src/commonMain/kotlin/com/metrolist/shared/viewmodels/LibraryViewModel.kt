@@ -2,6 +2,7 @@ package com.metrolist.shared.viewmodels
 
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.YouTubeSyncState
 import com.metrolist.shared.constants.AlbumFilter
 import com.metrolist.shared.db.MusicDatabase
@@ -400,6 +401,7 @@ class LibraryViewModel(
                     initialSession = false
                 }
         }
+        scope.launch { YouTubeSessionState.sessionConfirmed.collect { refresh(force = true) } }
     }
 
     // Track changes while inactive without running database queries until the Library screen opens.

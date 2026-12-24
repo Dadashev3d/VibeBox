@@ -1,17 +1,16 @@
 package com.metrolist.desktop.window
 
 import com.metrolist.desktop.window.jna.User32Extend
-import com.sun.jna.Library
-import com.sun.jna.Native
 import com.sun.jna.Pointer
+import com.sun.jna.platform.win32.GDI32
 import com.sun.jna.platform.win32.WinDef.DWORD
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinDef.POINT
 import com.sun.jna.platform.win32.WinDef.RECT
 import com.sun.jna.platform.win32.WinUser
-import com.sun.jna.ptr.IntByReference
 import java.awt.Point
 import java.awt.Rectangle
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The taskbar of the main screen, in physical pixels. */
@@ -37,9 +36,6 @@ internal object WindowsTaskbarPlacement {
     private const val WS_EX_TOOLWINDOW = 0x00000080
     private const val WS_EX_APPWINDOW = 0x00040000
     private const val WS_EX_NOACTIVATE = 0x08000000
-    private const val DWMWA_WINDOW_CORNER_PREFERENCE = 33
-    private const val DWMWA_BORDER_COLOR = 34
-    private const val DWMWCP_ROUND = 2
     private const val MAX_WINDOWS_ABOVE = 400
     private const val KEEP_IN_PLACE = WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or WinUser.SWP_NOACTIVATE
     private val topmost = HWND(Pointer.createConstant(-1L))
@@ -57,18 +53,7 @@ internal object WindowsTaskbarPlacement {
             "ForegroundStaging",
         )
 
-    private interface Dwm : Library {
-        @Suppress("FunctionName")
-        fun DwmSetWindowAttribute(
-            hwnd: HWND,
-            attribute: Int,
-            value: IntByReference,
-            size: Int,
-        ): Int
-    }
-
     private val user32 get() = User32Extend.instance
-    private val dwm by lazy { runCatching { Native.load("dwmapi", Dwm::class.java) }.getOrNull() }
 
     fun taskbar(): WindowsTaskbar? {
         val api = user32 ?: return null
@@ -122,27 +107,32 @@ internal object WindowsTaskbarPlacement {
         return String(name, 0, length.coerceAtLeast(0)) !in desktopClasses
     }
 
-    /** No button on the taskbar, no place in Alt+Tab, no focus taken from other programs, round corners. */
-    fun prepare(
-        handle: HWND,
-        borderRgb: Int,
-    ) {
+    /** No button on the taskbar, no place in Alt+Tab, no focus taken from other programs. */
+    fun prepare(handle: HWND) {
         val api = user32 ?: return
         val style = api.GetWindowLong(handle, WinUser.GWL_EXSTYLE)
         api.SetWindowLong(handle, WinUser.GWL_EXSTYLE, (style or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE) and WS_EX_APPWINDOW.inv())
         api.SetWindowPos(handle, topmost, 0, 0, 0, 0, KEEP_IN_PLACE or WinUser.SWP_FRAMECHANGED)
-        // Windows 10 does not know these attributes and keeps the corners square.
-        dwm?.DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, IntByReference(DWMWCP_ROUND), Int.SIZE_BYTES)
-        val bgr = (borderRgb and 0xFF shl 16) or (borderRgb and 0xFF00) or (borderRgb shr 16 and 0xFF)
-        dwm?.DwmSetWindowAttribute(handle, DWMWA_BORDER_COLOR, IntByReference(bgr), Int.SIZE_BYTES)
     }
 
     fun move(
         handle: HWND,
         area: Rectangle,
     ) {
-        if (bounds(handle) == area) return
+        // Java may cut a pixel off the size of a see-through window, pulling it back would never end.
+        val now = bounds(handle)
+        if (now != null && now.location == area.location && abs(now.width - area.width) <= 1 && abs(now.height - area.height) <= 1) return
         user32?.SetWindowPos(handle, topmost, area.x, area.y, area.width, area.height, WinUser.SWP_NOACTIVATE)
+    }
+
+    /** Leaves only [part] of the window, counted from its corner: the rest is neither drawn nor clicked. Null brings all of it back. */
+    fun clip(
+        handle: HWND,
+        part: Rectangle?,
+    ) {
+        // Windows takes the region over, it is not ours to delete.
+        val region = part?.let { GDI32.INSTANCE.CreateRectRgn(it.x, it.y, it.x + it.width, it.y + it.height) }
+        user32?.SetWindowRgn(handle, region, true)
     }
 
     /**
@@ -191,7 +181,17 @@ internal object WindowsTaskbarPlacement {
 }
 
 /** What the small player is fastened to. */
-internal enum class PlayerDock { TASKBAR, TOP, LEFT, RIGHT, FREE }
+internal enum class PlayerDock {
+    TASKBAR,
+    TOP,
+    LEFT,
+    RIGHT,
+    FREE,
+    ;
+
+    /** At these edges the player hides and leaves a small tail. */
+    val isEdge: Boolean get() = this == TOP || this == LEFT || this == RIGHT
+}
 
 /** Where the small player stands: on the taskbar, at an edge of the screen or free on the desktop. All numbers are physical pixels. */
 internal object TaskbarPlayerLayout {
@@ -202,11 +202,23 @@ internal object TaskbarPlayerLayout {
     private const val FREE_WIDTH = 300
     private const val FREE_HEIGHT = 132
     private const val EDGE = 10
-    private const val GAP = 4
+
+    /** Between the player and the edge of the screen. */
+    const val GAP = 4
+
+    /** What is left of the hidden player: how far it sticks out and how long it is along the edge. */
+    const val TAIL_DEPTH = 16
+    const val TAIL_LENGTH = 48
 
     /** The pointer this close to an edge, or this much of the player pushed over it, fastens the player there. */
     private const val POINTER_SNAP = 20
     private const val BODY_SNAP = 56
+
+    /** Sizes are rounded down, as Java does it. */
+    private fun size(
+        dp: Int,
+        scale: Float,
+    ): Int = (dp * scale).toInt()
 
     /** [offset] is the distance from the left end of the taskbar in dp, or null for the usual place before the clock. */
     fun docked(
@@ -215,8 +227,8 @@ internal object TaskbarPlayerLayout {
     ): Rectangle {
         val scale = taskbar.scale
         val bar = taskbar.bounds
-        val width = (DOCK_WIDTH * scale).roundToInt()
-        val height = minOf((DOCK_HEIGHT * scale).roundToInt(), bar.height - (GAP * scale).roundToInt())
+        val width = size(DOCK_WIDTH, scale)
+        val height = minOf(size(DOCK_HEIGHT, scale), bar.height - (GAP * scale).roundToInt())
         val edge = (EDGE * scale).roundToInt()
         val end = taskbar.trayLeft ?: (bar.x + bar.width)
         val wanted = if (offset == null) end - width - edge else bar.x + (offset * scale).roundToInt()
@@ -240,8 +252,8 @@ internal object TaskbarPlayerLayout {
         workArea: Rectangle,
     ): Rectangle {
         val upright = dock != PlayerDock.TOP
-        val width = ((if (upright) SIDE_WIDTH else DOCK_WIDTH) * scale).roundToInt()
-        val height = ((if (upright) SIDE_HEIGHT else DOCK_HEIGHT) * scale).roundToInt()
+        val width = size(if (upright) SIDE_WIDTH else DOCK_WIDTH, scale)
+        val height = size(if (upright) SIDE_HEIGHT else DOCK_HEIGHT, scale)
         val gap = (GAP * scale).roundToInt()
         val lastLeft = workArea.x + workArea.width - width - gap
         val x =
@@ -252,6 +264,51 @@ internal object TaskbarPlayerLayout {
             }
         val y = if (upright) top.coerceIn(workArea.y + gap, maxOf(workArea.y + gap, workArea.y + workArea.height - height - gap)) else workArea.y + gap
         return Rectangle(x, y, width, height)
+    }
+
+    /**
+     * The window of the [player] at an edge reaches the edge itself. The pointer mostly rests on the last pixel of the screen, and the
+     * tail has to be inside too, otherwise the player would come and go under a still pointer.
+     */
+    fun edgeWindow(
+        dock: PlayerDock,
+        player: Rectangle,
+        scale: Float,
+    ): Rectangle = grown(dock, player, (GAP * scale).roundToInt())
+
+    /** The player inside its [window], the reverse of [edgeWindow]. */
+    fun playerIn(
+        dock: PlayerDock,
+        window: Rectangle,
+        scale: Float,
+    ): Rectangle = grown(dock, window, -(GAP * scale).roundToInt())
+
+    private fun grown(
+        dock: PlayerDock,
+        area: Rectangle,
+        by: Int,
+    ) = when (dock) {
+        PlayerDock.LEFT -> Rectangle(area.x - by, area.y, area.width + by, area.height)
+        PlayerDock.RIGHT -> Rectangle(area.x, area.y, area.width + by, area.height)
+        PlayerDock.TOP -> Rectangle(area.x, area.y - by, area.width, area.height + by)
+        else -> Rectangle(area)
+    }
+
+    /** The tail at the edge of the screen, in the middle of the [window] it belongs to. */
+    fun tail(
+        dock: PlayerDock,
+        window: Rectangle,
+        scale: Float,
+    ): Rectangle {
+        val depth = (TAIL_DEPTH * scale).roundToInt()
+        val length = (TAIL_LENGTH * scale).roundToInt()
+        val middle = window.y + (window.height - length) / 2
+        return when (dock) {
+            PlayerDock.LEFT -> Rectangle(window.x, middle, depth, length)
+            PlayerDock.RIGHT -> Rectangle(window.x + window.width - depth, middle, depth, length)
+            PlayerDock.TOP -> Rectangle(window.x + (window.width - length) / 2, window.y, length, depth)
+            else -> Rectangle(window)
+        }
     }
 
     /** The edge the player is pulled to while its free form would stand at [left], [top] with the pointer at [cursor]. */
@@ -284,7 +341,7 @@ internal object TaskbarPlayerLayout {
         scale: Float,
         workArea: Rectangle?,
     ): Rectangle {
-        val area = Rectangle(left, top, (FREE_WIDTH * scale).roundToInt(), (FREE_HEIGHT * scale).roundToInt())
+        val area = Rectangle(left, top, size(FREE_WIDTH, scale), size(FREE_HEIGHT, scale))
         if (workArea == null) return area
         val gap = (GAP * scale).roundToInt()
         area.x = left.coerceIn(workArea.x + gap, maxOf(workArea.x + gap, workArea.x + workArea.width - area.width - gap))

@@ -4775,7 +4775,7 @@
     <!-- Translators: Imperative action label for show window in the desktop system tray. -->
     <string name="tray_show_window">Show window</string>
     <string name="desktop_taskbar_player">Player on the taskbar</string>
-    <string name="desktop_taskbar_player_desc">When VibeBox is minimized, a small player appears on the taskbar. You can drag it to the desktop or to the top, left or right edge of the screen. A double click opens VibeBox</string>
+    <string name="desktop_taskbar_player_desc">When VibeBox is minimized, a small player appears on the taskbar. You can drag it to the desktop or to the top, left or right edge of the screen. At an edge it hides and leaves a small tab: point at the tab and the player slides out. A double click opens VibeBox</string>
     <string name="desktop_minimize_to_tray">Minimize to tray</string>
     <string name="desktop_minimize_to_tray_desc">Closing the window will minimize VibeBox to the tray instead</string>
     <string name="desktop_tray_toggle_on_click">Hide or show on tray click</string>

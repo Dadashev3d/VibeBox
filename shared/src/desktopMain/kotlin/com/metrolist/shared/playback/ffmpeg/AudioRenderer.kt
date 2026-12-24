@@ -166,6 +166,7 @@ class AudioRenderer internal constructor(
         isCurrent: () -> Boolean = { true },
     ) {
         if (data == null || data.isEmpty()) return
+        if (lineFactory == null) OutputKeepAlive.shared?.touch()
         if (!closed && isCurrent() && !line.isOpen) {
             reopenOutputLine(forceReopen = false)
         }

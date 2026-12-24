@@ -11,6 +11,7 @@ val TokenLoginWarningDismissedKey = "tokenLoginWarningDismissed"
 val SupportPromptDismissedKey = "supportPromptDismissed"
 val SupportPromptLaunchesKey = "supportPromptLaunches"
 val SupportPromptLaunchThresholdKey = "supportPromptLaunchThreshold"
+val YouTubeCookieUpdatesKey = "youTubeCookieUpdates"
 val DelegatedSessionIdKey = "delegatedSessionId"
 val DelegatedSessionDataSyncIdKey = "delegatedSessionDataSyncId"
 

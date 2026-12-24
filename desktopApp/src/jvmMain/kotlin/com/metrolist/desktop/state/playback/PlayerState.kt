@@ -70,10 +70,10 @@ import com.metrolist.shared.playback.CACHED_AUDIO_PROFILE_ID
 import com.metrolist.shared.playback.DESKTOP_PRELOAD_MIN_POSITION_MS
 import com.metrolist.shared.playback.IncompleteCachedAudioException
 import com.metrolist.shared.playback.MusicPlayer
+import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PLAYBACK_FORWARD_PRE_CACHE_COUNT
-import com.metrolist.shared.playback.PLAYBACK_PRE_CACHE_DELAY_MS
 import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
@@ -217,13 +217,21 @@ internal fun localPlaybackResource(
     )
 }
 
+/** The songs around the current one are prepared as soon as it sounds, so quick skipping finds them ready. */
+private const val DESKTOP_PRE_CACHE_DELAY_MS = 300L
+
+/** Late enough to leave the start of the window alone. */
+private const val AUDIO_LIBRARY_PRELOAD_DELAY_MS = 2_500L
+
 internal fun shouldRequestDesktopVideo(
     showVideoViewer: Boolean,
     showVideoFullscreen: Boolean,
     isVideoSong: Boolean,
     synchronizedPlayback: Boolean = false,
     videoPlaybackEnabled: Boolean = true,
-): Boolean = videoPlaybackEnabled && (isVideoSong || (!synchronizedPlayback && (showVideoViewer || showVideoFullscreen)))
+): Boolean =
+    // The picture is only fetched while it is shown. Asking for it with every video song threw away the audio prepared ahead.
+    videoPlaybackEnabled && (showVideoViewer || showVideoFullscreen) && (isVideoSong || !synchronizedPlayback)
 
 internal fun shouldRefreshVideoForManualRequest(
     isVideoAvailable: Boolean,
@@ -2333,7 +2341,7 @@ object PlayerState {
         scope.launch {
             val preCacheReached =
                 combine(
-                    player.currentPosition.map { it >= PLAYBACK_PRE_CACHE_DELAY_MS }.distinctUntilChanged(),
+                    player.currentPosition.map { it >= DESKTOP_PRE_CACHE_DELAY_MS }.distinctUntilChanged(),
                     player.isPlaying,
                 ) { delayReached, playing -> playing && delayReached }.distinctUntilChanged()
             combine(
@@ -2354,11 +2362,13 @@ object PlayerState {
                     if (mode == RepeatMode.ONE || state.entries.isEmpty() || state.currentIndex !in state.entries.indices) {
                         emptyList()
                     } else {
-                        buildList(PLAYBACK_FORWARD_PRE_CACHE_COUNT) {
-                            for (offset in 1..PLAYBACK_FORWARD_PRE_CACHE_COUNT) {
+                        buildList {
+                            // The songs ahead first, then the one behind for the "previous" button.
+                            for (offset in (1..PLAYBACK_FORWARD_PRE_CACHE_COUNT) + -1) {
                                 val rawIndex = state.currentIndex + offset
                                 val index =
                                     when {
+                                        rawIndex < 0 -> continue
                                         rawIndex < state.entries.size -> rawIndex
                                         mode == RepeatMode.ALL && state.entries.size > 1 -> rawIndex % state.entries.size
                                         else -> continue
@@ -2421,7 +2431,11 @@ object PlayerState {
                                 return@launch
                             }
                             withContext(Dispatchers.IO) {
-                                SongCacheManager.prefetchPlayback(resource, audioQuality = quality)
+                                if (resource.isSabr) {
+                                    player.prepareSabrStart(resource)
+                                } else {
+                                    SongCacheManager.prefetchPlayback(resource, audioQuality = quality)
+                                }
                             }
                         }
                     }
@@ -2544,6 +2558,11 @@ object PlayerState {
             }
         }
         restoration.start(scope) { restorePersistedPlayback() }
+        scope.launch(Dispatchers.IO) {
+            // The first song would otherwise wait for the FFmpeg libraries to be read from disk.
+            delay(AUDIO_LIBRARY_PRELOAD_DELAY_MS)
+            runCatching { FFmpegFrameGrabber.tryLoad() }
+        }
         scope.launch(Dispatchers.IO) {
             dependenciesReady.await()
             sessionReady.await()

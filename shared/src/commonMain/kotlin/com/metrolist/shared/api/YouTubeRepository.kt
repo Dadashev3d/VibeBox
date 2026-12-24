@@ -38,6 +38,7 @@ import com.metrolist.shared.api.YouTubeResponseParser.uploadShelfObjects
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
 import com.metrolist.shared.api.musicvideo.parseAllMusicVideoCounterparts
 import com.metrolist.shared.api.musicvideo.parseMusicVideoCounterpart
+import com.metrolist.shared.auth.SignInCheck
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.YouTubeSyncState
 import com.metrolist.shared.auth.invalidateYouTubeSession
@@ -332,6 +333,8 @@ class YouTubeRepository(
     private val databaseProvider: () -> MusicDatabase? = { null },
     private val offlineSongAvailabilityProvider: () -> OfflineSongAvailability? = { null },
     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    /** Decides what a refused session means. Without it, as for a login being tried out, the session is dropped at once. */
+    private val onSessionRejected: ((InnerTube.SessionSnapshot) -> Unit)? = null,
 ) {
     companion object {
         private const val TAG = "YouTubeRepository"
@@ -437,6 +440,34 @@ class YouTubeRepository(
         }
     }
 
+    /** Asks only whether YouTube accepts the session; changes nothing. */
+    internal suspend fun checkSignIn(): SignInCheck =
+        try {
+            val response = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
+            val status = response.status
+            val check =
+                if (status.isSuccess()) {
+                    val raw = response.bodyAsTextLimited(SMALL_RESPONSE_LIMIT)
+                    when {
+                        repositoryJson.parseToJsonElement(raw).jsonObject.isYouTubeLoggedOut() -> SignInCheck.REJECTED
+                        parseAccountInfoResponse(raw) != null -> SignInCheck.ACCEPTED
+                        else -> SignInCheck.UNKNOWN
+                    }
+                } else {
+                    response.bodyAsChannel().cancel()
+                    if (status.value == 401 || status.value == 403) SignInCheck.REJECTED else SignInCheck.UNKNOWN
+                }
+            YtLogger.w(TAG, "Sign-in check status=${status.value} result=$check")
+            check
+        } catch (_: CancellationException) {
+            // A session change cancels the request but not this caller.
+            currentCoroutineContext().ensureActive()
+            SignInCheck.UNKNOWN
+        } catch (error: Exception) {
+            YtLogger.w(TAG, "Sign-in check failed type=${error::class.simpleName}")
+            SignInCheck.UNKNOWN
+        }
+
     suspend fun getAccountsList(publishExpiredSessionNotice: Boolean = true): List<AccountsListResponse.Account> {
         var status: Int? = null
         val requestSession = innerTube.sessionSnapshot()
@@ -500,6 +531,11 @@ class YouTubeRepository(
         expectedSession: InnerTube.SessionSnapshot? = null,
         publishExpiredSessionNotice: Boolean = true,
     ) {
+        if (expectedSession != null && onSessionRejected != null) {
+            YtLogger.w(TAG, "YouTube refused the session; checking it again before signing out")
+            onSessionRejected(expectedSession)
+            return
+        }
         YtLogger.w(TAG, "YouTube session appears expired (401/403 received). Invalidating...")
         val invalidated =
             if (expectedSession == null) {
