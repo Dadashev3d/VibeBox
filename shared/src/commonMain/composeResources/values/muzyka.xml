@@ -94,4 +94,41 @@
     <string name="muzyka_widget_done">Done</string>
     <string name="muzyka_widget_song">Song title</string>
     <string name="muzyka_widget_artist">Artist</string>
+    <string name="muzyka_genres">Genres</string>
+    <string-array name="muzyka_genres_names">
+        <item>african|African</item>
+        <item>decades|Decades</item>
+    </string-array>
+    <string-array name="muzyka_genres_more">
+        <item>Afro house|afro house</item>
+        <item>Amapiano|amapiano</item>
+        <item>Afrobeats|afrobeats</item>
+        <item>House|house music</item>
+        <item>Deep house|deep house</item>
+        <item>Tech house|tech house</item>
+        <item>Melodic techno|melodic techno</item>
+        <item>Techno|techno</item>
+        <item>Trance|trance</item>
+        <item>Drum and bass|drum and bass</item>
+        <item>Dubstep|dubstep</item>
+        <item>Phonk|phonk</item>
+        <item>Trap|trap music</item>
+        <item>Drill|drill rap</item>
+        <item>Russian rap|русский рэп</item>
+        <item>Russian rock|русский рок</item>
+        <item>Russian pop|русская поп музыка</item>
+        <item>Russian chanson|шансон</item>
+        <item>Caucasian folk and pop|кавказская музыка</item>
+        <item>Lo-fi|lo-fi</item>
+        <item>Ambient|ambient</item>
+        <item>Synthwave|synthwave</item>
+        <item>Disco|disco</item>
+        <item>Funk|funk classics</item>
+        <item>Reggaeton|reggaeton</item>
+        <item>Punk|punk rock</item>
+        <item>Grunge|grunge</item>
+        <item>Hardstyle|hardstyle</item>
+        <item>Eurodance|eurodance</item>
+        <item>Bossa nova|bossa nova</item>
+    </string-array>
 </resources>

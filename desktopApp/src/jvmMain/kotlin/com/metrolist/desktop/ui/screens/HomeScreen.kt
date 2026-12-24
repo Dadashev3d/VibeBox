@@ -50,6 +50,7 @@ import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.RetryableError
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.ui.vibe.GenreMenuChip
 import com.metrolist.desktop.ui.vibe.VibeContinueCard
 import com.metrolist.desktop.ui.vibe.VibeGreeting
 import com.metrolist.desktop.ui.vibe.VibeRecentSongs
@@ -199,6 +200,7 @@ fun HomeScreen() {
                                         label = { it.title },
                                         modifier = Modifier.fadeUnderArrows(scrollState),
                                         contentPadding = PaddingValues(horizontal = side),
+                                        leadingContent = { GenreMenuChip() },
                                         scrollState = scrollState,
                                     )
                                 }

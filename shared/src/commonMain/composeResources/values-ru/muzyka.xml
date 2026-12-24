@@ -111,4 +111,74 @@
     <string name="muzyka_widget_done">Готово</string>
     <string name="muzyka_widget_song">Название песни</string>
     <string name="muzyka_widget_artist">Исполнитель</string>
+    <string name="muzyka_genres">Жанры</string>
+    <string-array name="muzyka_genres_names">
+        <item>кантри и американа|Кантри</item>
+        <item>танцы и электроника|Электроника</item>
+        <item>инди и альтернатива|Инди</item>
+        <item>регги и карибская музыка|Регги</item>
+        <item>саундтреки и мюзиклы|Саундтреки</item>
+        <item>арабская|Арабская музыка</item>
+        <item>африканская|Африканская</item>
+        <item>латиноамериканская музыка|Латино</item>
+        <item>семья|Для всей семьи</item>
+        <item>arabesk|Арабеск</item>
+        <item>decades|По десятилетиям</item>
+        <item>hip-hop|Хип-хоп</item>
+        <item>pop|Поп</item>
+        <item>rock|Рок</item>
+        <item>r&amp;b и соул|R&amp;B и соул</item>
+        <item>turkish folk &amp; traditional|Турецкая народная</item>
+        <item>turkish indie|Турецкий инди</item>
+        <item>turkish pop|Турецкий поп</item>
+        <item>turkish rock|Турецкий рок</item>
+        <item>turkish hip-hop|Турецкий хип-хоп</item>
+        <item>african|Африканская</item>
+        <item>arabic|Арабская музыка</item>
+        <item>blues|Блюз</item>
+        <item>bollywood &amp; indian|Болливуд</item>
+        <item>classical|Классика</item>
+        <item>country &amp; americana|Кантри</item>
+        <item>dance &amp; electronic|Электроника</item>
+        <item>family|Для всей семьи</item>
+        <item>indie &amp; alternative|Инди</item>
+        <item>jazz|Джаз</item>
+        <item>latin|Латино</item>
+        <item>metal|Метал</item>
+        <item>r&amp;b &amp; soul|R&amp;B и соул</item>
+        <item>reggae &amp; caribbean|Регги</item>
+        <item>soundtracks &amp; musicals|Саундтреки</item>
+    </string-array>
+    <string-array name="muzyka_genres_more">
+        <item>Афро-хаус|afro house</item>
+        <item>Амапиано|amapiano</item>
+        <item>Афробитс|afrobeats</item>
+        <item>Хаус|house music</item>
+        <item>Дип-хаус|deep house</item>
+        <item>Тек-хаус|tech house</item>
+        <item>Мелодик-техно|melodic techno</item>
+        <item>Техно|techno</item>
+        <item>Транс|trance</item>
+        <item>Драм-н-бейс|drum and bass</item>
+        <item>Дабстеп|dubstep</item>
+        <item>Фонк|phonk</item>
+        <item>Трэп|trap music</item>
+        <item>Дрилл|drill rap</item>
+        <item>Русский рэп|русский рэп</item>
+        <item>Русский рок|русский рок</item>
+        <item>Русский поп|русская поп музыка</item>
+        <item>Шансон|шансон</item>
+        <item>Кавказская музыка|кавказская музыка</item>
+        <item>Лоу-фай|lo-fi</item>
+        <item>Эмбиент|ambient</item>
+        <item>Синтвейв|synthwave</item>
+        <item>Диско|disco</item>
+        <item>Фанк|funk classics</item>
+        <item>Реггетон|reggaeton</item>
+        <item>Панк|punk rock</item>
+        <item>Гранж|grunge</item>
+        <item>Хардстайл|hardstyle</item>
+        <item>Евродэнс|eurodance</item>
+        <item>Босса-нова|bossa nova</item>
+    </string-array>
 </resources>
