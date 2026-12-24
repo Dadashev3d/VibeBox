@@ -50,6 +50,7 @@ import com.metrolist.android.quicksettings.MusicRecognizerTileService
 import com.metrolist.android.recognition.MusicRecognitionService
 import com.metrolist.android.scrobble.LastFmSessionNotification
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
+import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.UpdateCheckWorker
 import com.metrolist.android.utils.CrashHandler
@@ -116,6 +117,7 @@ import timber.log.Timber
 class App :
     Application(),
     SingletonImageLoader.Factory {
+    private val startedAt = System.currentTimeMillis()
     internal val startup = AppStartup()
     internal lateinit var recovery: StartupRecovery
         private set
@@ -483,6 +485,15 @@ class App :
         }
         get<CoroutineScope>().launch {
             runCatching { get<AudioCacheManager>().enforceCacheLimit() }.onFailure { Timber.tag(TAG).w(it, "Could not clear saved listening") }
+        }
+        get<CoroutineScope>().launch(Dispatchers.IO) {
+            // Earlier versions kept every picture and server reply they showed. Nothing reads those folders any more.
+            listOf("coil", "http_cache").forEach { File(cacheDir, it).deleteRecursively() }
+            cacheDir
+                .listFiles { file ->
+                    file.lastModified() < startedAt && listOf("canvas-clips-", "media-artwork-", "collection-artwork-").any(file.name::startsWith)
+                }?.forEach { it.delete() }
+            runCatching { CanvasCache.deleteSaved(this@App) }.onFailure { Timber.tag(TAG).w(it, "Could not delete saved moving covers") }
         }
         get<CoroutineScope>().launch {
             val settings = Settings.shared

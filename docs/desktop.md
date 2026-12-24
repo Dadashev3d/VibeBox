@@ -116,7 +116,7 @@ Build on Windows ARM64 with Microsoft Build of OpenJDK 25 for ARM64, Visual Stud
 
 Bytedeco publishes no `windows-arm64` FFmpeg natives. The [FFmpeg cache workflow](../.github/workflows/build-ffmpeg-cache.yml) builds FFmpeg 8.1.4 and generates its ARM64 JNI libraries from the pinned Bytedeco preset. The desktop FFmpeg action restores or builds that verified artifact in CI. Source builds outside CI use the existing BtbN/JNI build. Gradle also builds the Compose WebView DLL for `win32-aarch64`. The PO token sidecar has no Windows ARM64 binary, so tokens come from the WebView minter only.
 
-`metro-wv2-helper/build_helper.bat` builds x64 only. For ARM64, publish the helper with `--runtime win-arm64` as the Windows workflow does.
+`metro-wv2-helper/build_helper.bat` builds x64 only.
 
 ## Native packages
 
@@ -137,7 +137,7 @@ On launch, JVM and native AppImages install a per-user `Metrolist.desktop` with 
 
 The Arch recipe is in [`aur/`](../aur/). `make aur-install` builds from the local tree. Standalone recipes fetch remote source. `bash aur/test-recipe.sh` checks recipe behavior without building the app.
 
-Windows login uses `metro-wv2-helper`. With the .NET SDK selected by `metro-wv2-helper/global.json`, run `metro-wv2-helper/build_helper.bat`. It copies the self-contained x64 helper into desktop resources. Run `dotnet run --project metro-wv2-helper/tests/LoginCompletion.Tests.csproj` for backend checks.
+Windows login uses `metro-wv2-helper`. With the .NET SDK selected by `metro-wv2-helper/global.json`, run `metro-wv2-helper/build_helper.bat`. It targets .NET Framework, which is a part of Windows 10 and 11, and copies the x64 helper with the three WebView2 libraries it needs into desktop resources. Run `dotnet run --project metro-wv2-helper/tests/LoginCompletion.Tests.csproj` for backend checks.
 
 Sidecars under `desktopApp/src/desktopMain/resources/{linux,macos,windows}/` are gitignored. `generateSidecarChecksums` records the files present during packaging.
 

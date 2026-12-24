@@ -13,7 +13,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,31 +47,19 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.annotation.DelicateCoilApi
 import coil3.annotation.ExperimentalCoilApi
-import coil3.imageLoader
 import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.SongDownloadManager
-import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.utils.launchSafely
-import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.animated_artwork_cache
-import com.metrolist.shared.generated.resources.cache_size_warning_message
-import com.metrolist.shared.generated.resources.cache_size_warning_title
 import com.metrolist.shared.generated.resources.calculating
 import com.metrolist.shared.generated.resources.change_folder
 import com.metrolist.shared.generated.resources.clear_all_downloads
 import com.metrolist.shared.generated.resources.clear_all_downloads_dialog
-import com.metrolist.shared.generated.resources.clear_animated_artwork_cache
-import com.metrolist.shared.generated.resources.clear_animated_artwork_cache_dialog
-import com.metrolist.shared.generated.resources.clear_image_cache
-import com.metrolist.shared.generated.resources.clear_image_cache_dialog
 import com.metrolist.shared.generated.resources.clear_music_video_cache
 import com.metrolist.shared.generated.resources.clear_music_video_cache_desc
 import com.metrolist.shared.generated.resources.clear_music_video_cache_dialog
-import com.metrolist.shared.generated.resources.continue_action
-import com.metrolist.shared.generated.resources.disable
 import com.metrolist.shared.generated.resources.download_folder_access_failed
 import com.metrolist.shared.generated.resources.download_location
 import com.metrolist.shared.generated.resources.download_migration_failed
@@ -81,10 +67,7 @@ import com.metrolist.shared.generated.resources.downloaded_songs
 import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.error_title
 import com.metrolist.shared.generated.resources.error_unknown
-import com.metrolist.shared.generated.resources.image_cache
 import com.metrolist.shared.generated.resources.library_offline_songs
-import com.metrolist.shared.generated.resources.max_animated_artwork_cache_size
-import com.metrolist.shared.generated.resources.max_image_cache_size
 import com.metrolist.shared.generated.resources.music_video_quality
 import com.metrolist.shared.generated.resources.music_video_quality_auto
 import com.metrolist.shared.generated.resources.music_video_quality_desc
@@ -101,14 +84,10 @@ import com.metrolist.shared.generated.resources.storage
 import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.storage.ResizableImageDiskCache
-import com.metrolist.shared.storage.cacheAllocationBytes
-import com.metrolist.shared.storage.imageCacheLimitOptions
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.StorageConfirmationDialog
-import com.metrolist.shared.ui.settings.StorageSliderRow
 import com.metrolist.shared.ui.settings.StorageSummary
 import com.metrolist.shared.ui.settings.StorageUsageRow
 import com.metrolist.shared.ui.settings.settingsPageSubtitle
@@ -120,8 +99,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
-import java.io.File
-import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource as androidStringResource
 
 @OptIn(
@@ -141,19 +118,9 @@ fun StorageSettingsScreen(
     val audioCacheManager: AudioCacheManager = koinInject()
     val songDownloadManager: SongDownloadManager = koinInject()
     val musicVideoResolver: MusicVideoResolver = koinInject()
-    val animatedArtworkService: AnimatedArtworkService = koinInject()
 
-    val imageCacheTypeString = stringResource(Res.string.image_cache).lowercase()
-    val animatedCoverCacheTypeString = stringResource(Res.string.animated_artwork_cache).lowercase()
-
-    var clearImageCacheDialog by remember { mutableStateOf(false) }
     var clearDownloadsDialog by remember { mutableStateOf(false) }
-    var clearAnimatedCoverCacheDialog by remember { mutableStateOf(false) }
     var clearMusicVideoCacheDialog by remember { mutableStateOf(false) }
-    var showCacheWarningDialog by remember { mutableStateOf(false) }
-    var cacheWarningType by remember { mutableStateOf("") }
-    var cacheWarningUsage by remember { mutableLongStateOf(0L) }
-    var onCacheWarningConfirm by remember { mutableStateOf<suspend () -> Unit>({}) }
     var migrationFailed by remember { mutableStateOf(false) }
     var folderAccessFailed by remember { mutableStateOf(false) }
     var migrationInProgress by remember { mutableStateOf(false) }
@@ -171,23 +138,14 @@ fun StorageSettingsScreen(
         }
     }
 
-    var cacheSliderRevision by remember { mutableIntStateOf(0) }
-
-    val coilDir = remember { context.cacheDir.resolve("coil") }
-    val imageDiskCache = context.imageLoader.diskCache
     var audioCacheLocation by remember { mutableStateOf(Settings.shared.audioCacheLocation) }
     var downloadLocation by remember { mutableStateOf(Settings.shared.downloadLocation) }
     var musicVideoQuality by remember { mutableStateOf(Settings.shared.musicVideoQuality) }
 
     var deviceCapacity by remember { mutableLongStateOf(0L) }
-    var imageCacheSize by remember { mutableLongStateOf(0L) }
     var isCalculatingSizes by remember { mutableStateOf(true) }
     var downloadSize by remember { mutableLongStateOf(0L) }
-    var animatedCoverCacheSize by remember { mutableLongStateOf(0L) }
     var musicVideoCacheEntries by remember { mutableIntStateOf(0) }
-    var maxImageCacheSize by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
-    var maxAnimatedCoverCacheSize by remember { mutableIntStateOf(Settings.shared.animatedArtworkCacheSize) }
-    var cacheLimitRequestId by remember { mutableIntStateOf(0) }
 
     val selectDownloadLocation: (String) -> Unit = { location ->
         Settings.shared.downloadLocation = location
@@ -225,12 +183,6 @@ fun StorageSettingsScreen(
             }
         }
 
-    val imageCacheSizeText =
-        if (isCalculatingSizes) {
-            stringResource(Res.string.calculating)
-        } else {
-            formatFileSize(imageCacheSize)
-        }
     val downloadSizeText =
         if (isCalculatingSizes) {
             stringResource(Res.string.calculating)
@@ -244,40 +196,6 @@ fun StorageSettingsScreen(
         } else {
             0f
         }
-
-    val imageCacheProgress by animateFloatAsState(
-        targetValue =
-            if (maxImageCacheSize > 0 && imageCacheSize > 0) {
-                (imageCacheSize.toFloat() / (maxImageCacheSize * 1024L * 1024L)).coerceIn(0f, 1f)
-            } else {
-                0f
-            },
-        label = "imageCacheProgress",
-    )
-
-    val animatedCoverCacheSizeText =
-        if (isCalculatingSizes) {
-            stringResource(Res.string.calculating)
-        } else {
-            formatFileSize(animatedCoverCacheSize)
-        }
-
-    val animatedCoverProgress by animateFloatAsState(
-        targetValue =
-            if (maxAnimatedCoverCacheSize > 0 && animatedCoverCacheSize > 0) {
-                (animatedCoverCacheSize.toFloat() / (maxAnimatedCoverCacheSize * 1024 * 1024L)).coerceIn(0f, 1f)
-            } else {
-                0f
-            },
-        label = "animatedCoverProgress",
-    )
-
-    suspend fun readImageCacheSize(): Long =
-        withContext(Dispatchers.IO) {
-            imageDiskCache?.size ?: coilDir.calculateDirectorySize()
-        }
-
-    suspend fun readAnimatedCoverCacheSize(): Long = withContext(Dispatchers.IO) { CanvasCache.get(context).sizeBytes() }
 
     val refreshStorageSizes: suspend () -> Unit = {
         isCalculatingSizes = true
@@ -293,54 +211,9 @@ fun StorageSettingsScreen(
                     }
                 }
             downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
-            imageCacheSize = readImageCacheSize()
-            animatedCoverCacheSize = readAnimatedCoverCacheSize()
             musicVideoCacheEntries = withContext(Dispatchers.IO) { musicVideoResolver.getCacheEntryCount() }
         } finally {
             isCalculatingSizes = false
-        }
-    }
-
-    fun requestCacheLimit(
-        newValue: Int,
-        cacheType: String,
-        readSize: suspend () -> Long,
-        updateSize: (Long) -> Unit,
-        applyLimit: suspend () -> Unit,
-    ) {
-        val requestId = ++cacheLimitRequestId
-        coroutineScope.launch {
-            isCalculatingSizes = true
-            try {
-                val actualSize = readSize()
-                if (requestId != cacheLimitRequestId) return@launch
-                updateSize(actualSize)
-                val newLimitInBytes =
-                    if (newValue == -1) {
-                        Long.MAX_VALUE
-                    } else {
-                        newValue * 1024L * 1024L
-                    }
-                if (newValue != -1 && newLimitInBytes < actualSize) {
-                    cacheWarningUsage = actualSize
-                    cacheWarningType = cacheType
-                    onCacheWarningConfirm = {
-                        if (requestId == cacheLimitRequestId) applyLimit()
-                    }
-                    cacheSliderRevision++
-                    showCacheWarningDialog = true
-                } else {
-                    applyLimit()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.w(e, "Failed to change cache limit")
-                storageOperationFailed = true
-                cacheSliderRevision++
-            } finally {
-                if (requestId == cacheLimitRequestId) isCalculatingSizes = false
-            }
         }
     }
 
@@ -349,8 +222,6 @@ fun StorageSettingsScreen(
         val observer =
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_RESUME) {
-                    maxImageCacheSize = Settings.shared.maxImageCacheSize
-                    maxAnimatedCoverCacheSize = Settings.shared.animatedArtworkCacheSize
                     coroutineScope.launch { refreshStorageSizes() }
                 }
             }
@@ -358,23 +229,6 @@ fun StorageSettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    PopupVisibility(visible = clearImageCacheDialog) {
-        StorageConfirmationDialog(
-            title = stringResource(Res.string.clear_image_cache),
-            message = stringResource(Res.string.clear_image_cache_dialog),
-            onDismiss = { clearImageCacheDialog = false },
-            onConfirm = {
-                clearImageCacheDialog = false
-                launchStorageOperation {
-                    withContext(Dispatchers.IO) {
-                        imageDiskCache?.clear()
-                        context.imageLoader.memoryCache?.clear()
-                    }
-                    refreshStorageSizes()
-                }
-            },
-        )
-    }
     PopupVisibility(visible = clearDownloadsDialog) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.clear_all_downloads),
@@ -388,31 +242,6 @@ fun StorageSettingsScreen(
                             songDownloadManager.clearDownloads()
                         }
                     refreshStorageSizes()
-                }
-            },
-        )
-    }
-
-    PopupVisibility(visible = clearAnimatedCoverCacheDialog) {
-        StorageConfirmationDialog(
-            title = stringResource(Res.string.clear_animated_artwork_cache),
-            message = stringResource(Res.string.clear_animated_artwork_cache_dialog),
-            onDismiss = { clearAnimatedCoverCacheDialog = false },
-            onConfirm = {
-                clearAnimatedCoverCacheDialog = false
-                launchStorageOperation {
-                    try {
-                        withContext(Dispatchers.IO) {
-                            CanvasCache.get(context).clear()
-                            animatedArtworkService.clearCache()
-                        }
-                        refreshStorageSizes()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Timber.w(e, "Failed to clear animated artwork cache")
-                        storageOperationFailed = true
-                    }
                 }
             },
         )
@@ -444,64 +273,6 @@ fun StorageSettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { clearMusicVideoCacheDialog = false }, shapes = ButtonDefaults.shapes()) {
-                    Text(androidStringResource(android.R.string.cancel))
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        )
-    }
-
-    PopupVisibility(visible = showCacheWarningDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showCacheWarningDialog = false
-                cacheSliderRevision++
-            },
-            title = { Text(stringResource(Res.string.cache_size_warning_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        Res.string.cache_size_warning_message,
-                        formatFileSize(cacheWarningUsage),
-                        cacheWarningType,
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showCacheWarningDialog = false
-                        coroutineScope.launch {
-                            isCalculatingSizes = true
-                            try {
-                                onCacheWarningConfirm()
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                Timber.w(e, "Failed to change cache limit")
-                                storageOperationFailed = true
-                                cacheSliderRevision++
-                            } finally {
-                                isCalculatingSizes = false
-                            }
-                        }
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(
-                        stringResource(Res.string.continue_action),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showCacheWarningDialog = false
-                        cacheSliderRevision++
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
                     Text(androidStringResource(android.R.string.cancel))
                 }
             },
@@ -556,8 +327,7 @@ fun StorageSettingsScreen(
         ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 StorageSummary(
-                    usedBytes = imageCacheSize + animatedCoverCacheSize,
-                    totalBytes = cacheAllocationBytes(maxImageCacheSize, maxAnimatedCoverCacheSize),
+                    usedBytes = downloadSize,
                     loading = isCalculatingSizes,
                 )
             }
@@ -575,25 +345,9 @@ fun StorageSettingsScreen(
                     sizeText = downloadSizeText,
                     progress = downloadProgress,
                     isFirst = true,
+                    isLast = true,
                     onClick = { clearDownloadsDialog = true },
                     onClickLabel = stringResource(Res.string.clear_all_downloads),
-                )
-                CacheInfoCard(
-                    icon = MetrolistIcons.Outlined.Image,
-                    label = stringResource(Res.string.image_cache),
-                    sizeText = imageCacheSizeText,
-                    progress = imageCacheProgress,
-                    onClick = { clearImageCacheDialog = true },
-                    onClickLabel = stringResource(Res.string.clear_image_cache),
-                )
-                CacheInfoCard(
-                    icon = MetrolistIcons.Outlined.Equalizer,
-                    label = stringResource(Res.string.animated_artwork_cache),
-                    sizeText = animatedCoverCacheSizeText,
-                    progress = animatedCoverProgress,
-                    isLast = true,
-                    onClick = { clearAnimatedCoverCacheDialog = true },
-                    onClickLabel = stringResource(Res.string.clear_animated_artwork_cache),
                 )
             }
 
@@ -751,105 +505,6 @@ fun StorageSettingsScreen(
                 }
             }
 
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.image_cache),
-            ) {
-                val imageCacheValues = remember(maxImageCacheSize) { imageCacheLimitOptions(maxImageCacheSize) }
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    key(imageCacheValues) {
-                        CacheSliderCard(
-                            revision = cacheSliderRevision,
-                            title = stringResource(Res.string.max_image_cache_size),
-                            subtitle =
-                                when (maxImageCacheSize) {
-                                    0 -> "$imageCacheSizeText/${stringResource(Res.string.disable)}"
-                                    else -> "$imageCacheSizeText/${formatFileSize(maxImageCacheSize * 1024L * 1024L)}"
-                                },
-                            value =
-                                imageCacheValues
-                                    .indexOf(maxImageCacheSize)
-                                    .toFloat()
-                                    .coerceIn(0f, (imageCacheValues.size - 1).toFloat()),
-                            onValueChangeFinished = {
-                                val newValue = imageCacheValues[it.roundToInt()]
-                                requestCacheLimit(
-                                    newValue = newValue,
-                                    cacheType = imageCacheTypeString,
-                                    readSize = ::readImageCacheSize,
-                                    updateSize = { it -> imageCacheSize = it },
-                                    applyLimit = {
-                                        withContext(Dispatchers.IO) {
-                                            (imageDiskCache as ResizableImageDiskCache).resize(newValue * 1024L * 1024L)
-                                            Settings.shared.maxImageCacheSize = newValue
-                                        }
-                                        maxImageCacheSize = newValue
-                                        imageCacheSize = readImageCacheSize()
-                                    },
-                                )
-                            },
-                            steps = imageCacheValues.size - 1,
-                            enabled = !isCalculatingSizes,
-                            isFirst = true,
-                            isLast = true,
-                        )
-                    }
-                }
-            }
-
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.animated_artwork_cache),
-            ) {
-                val animatedCoverCacheValues =
-                    remember(maxAnimatedCoverCacheSize) {
-                        (listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, 16384) + maxAnimatedCoverCacheSize).distinct().sorted()
-                    }
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    CacheSliderCard(
-                        revision = cacheSliderRevision,
-                        title = stringResource(Res.string.max_animated_artwork_cache_size),
-                        subtitle =
-                            when (maxAnimatedCoverCacheSize) {
-                                0 -> "$animatedCoverCacheSizeText/${stringResource(Res.string.disable)}"
-
-                                else -> "$animatedCoverCacheSizeText/${formatFileSize(
-                                    maxAnimatedCoverCacheSize * 1024 * 1024L,
-                                )}"
-                            },
-                        value =
-                            animatedCoverCacheValues
-                                .indexOf(maxAnimatedCoverCacheSize)
-                                .toFloat()
-                                .coerceIn(0f, (animatedCoverCacheValues.size - 1).toFloat()),
-                        onValueChangeFinished = {
-                            val newValue = animatedCoverCacheValues[it.roundToInt()]
-                            requestCacheLimit(
-                                newValue = newValue,
-                                cacheType = animatedCoverCacheTypeString,
-                                readSize = ::readAnimatedCoverCacheSize,
-                                updateSize = { it -> animatedCoverCacheSize = it },
-                                applyLimit = {
-                                    withContext(Dispatchers.IO) {
-                                        CanvasCache.get(context).setLimit(newValue)
-                                        Settings.shared.animatedArtworkCacheSize = newValue
-                                    }
-                                    maxAnimatedCoverCacheSize = newValue
-                                    animatedCoverCacheSize = readAnimatedCoverCacheSize()
-                                },
-                            )
-                        },
-                        steps = animatedCoverCacheValues.size - 1,
-                        enabled = !isCalculatingSizes,
-                        isFirst = true,
-                        isLast = true,
-                    )
-                }
-            }
         }
     }
 }
@@ -866,35 +521,4 @@ private fun CacheInfoCard(
     onClickLabel: String? = null,
 ) {
     StorageUsageRow(icon, label, sizeText, progress, isFirst, isLast, onClick, onClickLabel)
-}
-
-@Composable
-private fun CacheSliderCard(
-    title: String,
-    subtitle: String,
-    value: Float,
-    onValueChangeFinished: (Float) -> Unit,
-    steps: Int,
-    revision: Int,
-    enabled: Boolean = true,
-    isFirst: Boolean = false,
-    isLast: Boolean = false,
-) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        StorageSliderRow(title, subtitle, value, onValueChangeFinished, steps, revision, enabled, isFirst, isLast)
-    }
-}
-
-private fun File.calculateDirectorySize(): Long {
-    if (!exists()) return 0L
-    var size = 0L
-    listFiles()?.forEach { file ->
-        size +=
-            if (file.isDirectory) {
-                file.calculateDirectorySize()
-            } else {
-                file.length()
-            }
-    }
-    return size
 }

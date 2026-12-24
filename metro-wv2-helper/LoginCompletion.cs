@@ -2,8 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
+using System.Web.Script.Serialization;
+
+namespace System.Runtime.CompilerServices
+{
+    // Records need this type, and .NET Framework does not have it.
+    internal static class IsExternalInit { }
+}
 
 namespace MetroWv2Helper
 {
@@ -35,19 +41,16 @@ namespace MetroWv2Helper
                 .Any(name => cookies.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value))) return null;
             try
             {
-                using var document = JsonDocument.Parse(snapshot);
-                var root = document.RootElement;
-                if (root.ValueKind != JsonValueKind.Object) return null;
-                string? Read(string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-                    ? value.GetString() : null;
+                if (new JavaScriptSerializer().DeserializeObject(snapshot) is not Dictionary<string, object> root) return null;
+                string? Read(string name) => root.TryGetValue(name, out var value) ? value as string : null;
                 var visitor = Read("visitorData");
-                var dataSyncId = Read("dataSyncId")?.Split("||", StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
+                var dataSyncId = Read("dataSyncId")?.Split(new[] { "||" }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
                 var authUser = Read("authUser");
                 if (string.IsNullOrWhiteSpace(visitor) ||
                     !int.TryParse(authUser, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index < 0) return null;
-                return new YouTubeCredentials(string.Join("; ", cookies.Select(kv => $"{kv.Key}={kv.Value}")), visitor, dataSyncId, authUser!);
+                return new YouTubeCredentials(string.Join("; ", cookies.Select(kv => $"{kv.Key}={kv.Value}")), visitor!, dataSyncId, authUser!);
             }
-            catch (JsonException)
+            catch (Exception error) when (error is ArgumentException or InvalidOperationException)
             {
                 return null;
             }

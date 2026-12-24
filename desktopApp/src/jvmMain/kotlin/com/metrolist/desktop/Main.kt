@@ -145,6 +145,7 @@ import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.DesktopImageLoader
+import com.metrolist.desktop.utils.deleteSavedPictures
 import com.metrolist.desktop.utils.DesktopNativeCrashRecovery
 import com.metrolist.desktop.utils.DesktopSingleInstance
 import com.metrolist.desktop.utils.DesktopStartup
@@ -268,6 +269,7 @@ import com.metrolist.shared.utils.PortableMode
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.utils.isCrashReportingAvailable
 import com.metrolist.shared.youtube.di.sharedModule
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import java.awt.Color as AwtColor
 import java.awt.Desktop
 import java.awt.Frame
@@ -300,6 +302,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -1397,6 +1400,11 @@ private fun runDesktopApp(args: Array<String>) {
             } catch (error: Exception) {
                 AppLogger.warning("Main", "Failed to reconcile song cache", error)
             }
+        }
+        applicationScope.launch(Dispatchers.IO) {
+            runCatching { deleteSavedPictures() }.onFailure { AppLogger.warning("Main", "Failed to delete saved pictures", it) }
+            PlaybackNetworkStateStore.state.first { it.connected }
+            DownloadManager.saveMissingCovers()
         }
         applicationScope.launch(Dispatchers.IO) {
             if (settings.desktopOnboardingComplete) SentryManager.initialize()

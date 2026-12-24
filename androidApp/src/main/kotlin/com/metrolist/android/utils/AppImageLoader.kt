@@ -21,17 +21,14 @@ import com.metrolist.android.playback.DownloadedArtwork
 import com.metrolist.shared.network.ArtworkResponseSizeLimitInterceptor
 import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.network.sharedOkHttpClient
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.storage.ResizableImageDiskCache
+import com.metrolist.shared.storage.MemoryImageCache
 import com.metrolist.shared.utils.ArtworkSizingInterceptor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okio.Path.Companion.toPath
 import java.util.concurrent.TimeUnit
 
 fun createAppImageLoader(context: Context): ImageLoader {
     val appContext = context.applicationContext
-    val maxImageCacheSize = Settings.shared.maxImageCacheSize
     val memoryCacheRatio = 0.25
     val okHttpClient =
         sharedOkHttpClient
@@ -62,13 +59,8 @@ fun createAppImageLoader(context: Context): ImageLoader {
                     .maxSizeBytes((Runtime.getRuntime().maxMemory() * memoryCacheRatio).toLong())
                     .build()
             }.diskCache {
-                ResizableImageDiskCache(
-                    appContext.cacheDir
-                        .resolve("coil")
-                        .absolutePath
-                        .toPath(),
-                    maxImageCacheSize * 1024 * 1024L,
-                )
+                // Covers stay in memory: only a download may leave a picture on the phone.
+                MemoryImageCache((Runtime.getRuntime().maxMemory() / 12).coerceIn(4L * 1024 * 1024, 24L * 1024 * 1024))
             }.diskCachePolicy(CachePolicy.ENABLED)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .build()

@@ -37,7 +37,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
-import coil3.imageLoader
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
@@ -47,13 +46,10 @@ import com.metrolist.android.locale.rememberAppLanguageChoices
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.spotifyimport.SpotifyLoginScreen
-import com.metrolist.android.spotifyimport.androidSpotifyImportManager
 import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
 import com.metrolist.android.ui.components.AppIconSelectorDialog
 import com.metrolist.android.ui.components.getRegionFilteredAppIcons
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
-import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.screens.settings.AndroidAboutScreen
 import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
 import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
@@ -94,7 +90,6 @@ import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.settings_storage_summary
 import com.metrolist.shared.generated.resources.settings_updates_available_description
-import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_failed
 import com.metrolist.shared.generated.resources.updates_no_updates
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
@@ -112,7 +107,6 @@ import com.metrolist.shared.ui.settings.SharedSettingsScreen
 import com.metrolist.shared.ui.settings.settingsHomeSections
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.viewmodels.PlayerViewModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -122,7 +116,6 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import java.io.File
 import java.util.Locale
 import com.metrolist.shared.settings.Settings as SharedPreferences
 
@@ -318,18 +311,12 @@ fun SettingsScreen(
         scope.launch {
             isCalculatingCacheSize = true
             try {
-                val coilDir = context.cacheDir.resolve("coil")
                 val songCacheSize =
                     withContext(Dispatchers.IO) {
                         audioCacheManager.getCacheSizeBytes()
                     }
                 val downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
-                val imageCacheSize =
-                    withContext(Dispatchers.IO) {
-                        context.imageLoader.diskCache?.size ?: coilDir.calculateDirectorySize()
-                    }
-                val animatedCoverCacheSize = withContext(Dispatchers.IO) { CanvasCache.get(context).sizeBytes() }
-                totalCacheSize = songCacheSize + imageCacheSize + downloadSize + animatedCoverCacheSize
+                totalCacheSize = songCacheSize + downloadSize
                 freeStorageSize = withContext(Dispatchers.IO) { StatFs(context.filesDir.path).availableBytes }
             } finally {
                 isCalculatingCacheSize = false
@@ -621,13 +608,6 @@ fun SettingsScreen(
                 ),
             modifier = Modifier.fillMaxSize(),
         )
-    }
-}
-
-private fun File.calculateDirectorySize(): Long {
-    if (!exists()) return 0L
-    return listFiles().orEmpty().sumOf { file ->
-        if (file.isDirectory) file.calculateDirectorySize() else file.length()
     }
 }
 

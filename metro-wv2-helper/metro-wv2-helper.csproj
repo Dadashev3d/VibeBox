@@ -1,11 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- .NET Framework is a part of Windows 10 and 11. Packing .NET 10 into this small window took 112 MB. -->
+    <TargetFramework>net462</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationIcon />
+    <ApplicationIcon>../desktopApp/src/desktopMain/resources/logo.ico</ApplicationIcon>
     <StartupObject />
     <AssemblyName>metro-wv2-helper</AssemblyName>
     <RootNamespace>MetroWv2Helper</RootNamespace>
@@ -15,14 +20,12 @@
     <AssemblyTitle>VibeBox YouTube sign-in helper</AssemblyTitle>
     <Description>Signs in to YouTube Music for VibeBox using Microsoft Edge WebView2.</Description>
     <Copyright>Copyright (C) 2026 Metrolist Project, changes for VibeBox</Copyright>
-    <PublishSingleFile>true</PublishSingleFile>
-    <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
+    <Reference Include="System.Web.Extensions" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
   </ItemGroup>
 

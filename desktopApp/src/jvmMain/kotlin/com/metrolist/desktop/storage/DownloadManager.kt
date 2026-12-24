@@ -31,6 +31,7 @@ import com.metrolist.shared.storage.PlaylistDownloadBatch
 import com.metrolist.shared.storage.PlaylistSubscription
 import com.metrolist.shared.utils.PortableMode
 import com.metrolist.shared.utils.XdgUtils
+import com.metrolist.shared.utils.retainedArtworkUrlCandidates
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
@@ -721,6 +722,57 @@ object DownloadManager {
             pendingSongs.putAll(songs)
         }
     }
+
+    private var savedCovers: Pair<List<DownloadedFile>, Map<String, String>> = emptyList<DownloadedFile>() to emptyMap()
+
+    /** The file saved with the download that uses [url] as its cover. */
+    internal fun savedCover(url: String): File? {
+        val files = _downloadedFiles.value
+        val covers =
+            synchronized(this) {
+                if (savedCovers.first !== files) {
+                    savedCovers =
+                        files to
+                        buildMap {
+                            for (file in files) {
+                                val path = file.thumbnailFilePath ?: continue
+                                for (cover in listOfNotNull(file.thumbnailUrl, videoCoverUrl(file.songId))) {
+                                    retainedArtworkUrlCandidates(cover).forEach { putIfAbsent(it, path) }
+                                }
+                            }
+                        }
+                }
+                savedCovers.second
+            }
+        val path = retainedArtworkUrlCandidates(url).firstNotNullOfOrNull(covers::get) ?: return null
+        return safePersistedFile(path)?.takeIf { it.length() > 0 }
+    }
+
+    /** A download keeps its own cover file. This adds the ones that could not be fetched together with the song. */
+    internal suspend fun saveMissingCovers() {
+        val missing =
+            _downloadedFiles.value.filter { file ->
+                enrichmentJobs[file.songId] == null && availableDownloadAudio(file) != null &&
+                    file.thumbnailFilePath?.let(::safePersistedFile)?.isFile != true
+            }
+        for (file in missing) {
+            val url = file.thumbnailUrl?.takeIf { it.startsWith("http") } ?: videoCoverUrl(file.songId)
+            val path =
+                try {
+                    enrichmentSemaphore.withPermit { downloadUrl(url, "${file.songId}-thumb", true) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+            mutateMetadata { files ->
+                val index = files.indexOfFirst { it.songId == file.songId }
+                if (index >= 0) files[index] = files[index].copy(thumbnailFilePath = path) else safePersistedFile(path)?.delete()
+            }
+        }
+    }
+
+    private fun videoCoverUrl(songId: String): String = "https://i.ytimg.com/vi/$songId/hqdefault.jpg"
 
     fun isDownloaded(songId: String): Boolean = _downloadStates.value[songId] == DownloadState.DOWNLOADED
 

@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
+using System.Text;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -68,10 +69,16 @@ namespace MetroWv2Helper
             Text = provider == "spotify" ? "VibeBox: вход в Spotify" : "VibeBox: вход в YouTube Music";
             Size = new System.Drawing.Size(800, 800);
             StartPosition = FormStartPosition.CenterScreen;
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
             _webView = new WebView2 { Dock = DockStyle.Fill };
             Controls.Add(_webView);
+        }
 
+        // A failure closes the window. In the constructor that ended in a crash instead of the exit code.
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
             InitializeAsync();
         }
 
@@ -216,11 +223,14 @@ namespace MetroWv2Helper
 
         private bool WriteResult<T>(T result) => _completion.TryWrite(result, payload =>
         {
-            string json = JsonSerializer.Serialize(payload);
+            string json = new JavaScriptSerializer().Serialize(payload);
             if (_outputPath == null)
             {
-                Console.Out.Write(json);
-                Console.Out.Flush();
+                // Console.Out would use the system code page here, the program reads UTF-8.
+                var bytes = new UTF8Encoding(false).GetBytes(json);
+                using var output = Console.OpenStandardOutput();
+                output.Write(bytes, 0, bytes.Length);
+                output.Flush();
             }
             else
             {

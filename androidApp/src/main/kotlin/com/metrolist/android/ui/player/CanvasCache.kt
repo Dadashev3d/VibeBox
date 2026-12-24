@@ -15,11 +15,9 @@ import androidx.media3.datasource.cache.CacheSpan
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
-import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.isHlsArtworkUrl
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -170,52 +168,6 @@ class CanvasCache(
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         }
 
-    internal fun migrateAnimatedCovers(
-        directory: File,
-        databaseProvider: DatabaseProvider,
-    ) {
-        if (!directory.exists()) return
-        val legacy = SimpleCache(directory, NoOpCacheEvictor(), databaseProvider)
-        try {
-            for (key in legacy.keys) {
-                if (key in cache.keys) continue
-                try {
-                    val length = ContentMetadata.getContentLength(legacy.getContentMetadata(key))
-                    if (length >= 0) {
-                        cache.applyContentMetadataMutations(
-                            key,
-                            ContentMetadataMutations().also {
-                                ContentMetadataMutations.setContentLength(it, length)
-                            },
-                        )
-                    }
-                    for (span in legacy.getCachedSpans(key)) {
-                        val hole = cache.startReadWriteNonBlocking(key, span.position, span.length) ?: continue
-                        if (hole.isCached) continue
-                        try {
-                            val destination = cache.startFile(key, span.position, span.length)
-                            try {
-                                requireNotNull(span.file).copyTo(destination, overwrite = true)
-                                cache.commitFile(destination, span.length)
-                            } catch (e: Exception) {
-                                destination.delete()
-                                throw e
-                            }
-                        } finally {
-                            cache.releaseHoleSpan(hole)
-                        }
-                    }
-                } catch (e: Exception) {
-                    cache.removeResource(key)
-                    throw e
-                }
-            }
-        } finally {
-            legacy.release()
-        }
-        SimpleCache.delete(directory, databaseProvider)
-    }
-
     fun sizeBytes(): Long = cache.cacheSpace
 
     fun clear() {
@@ -273,24 +225,36 @@ class CanvasCache(
     companion object {
         private const val MIME = "canvas.mime"
         private const val DURATION = "canvas.duration"
+        // A looping video would otherwise be fetched again on every repeat. This buffer is emptied at every start.
+        private const val TEMPORARY_DIRECTORY = "canvas-buffer"
+        private const val TEMPORARY_LIMIT_MB = 32
         private var instance: CanvasCache? = null
+
+        /** Removes the videos kept by earlier versions and the buffer of the previous run. */
+        @Synchronized
+        fun deleteSaved(context: Context) {
+            val saved =
+                listOf(File(context.filesDir, "canvas_cache"), File(context.filesDir, "animated_cover_video_cache")) +
+                    listOf(File(context.cacheDir, TEMPORARY_DIRECTORY)).filter { instance == null }
+            if (saved.none(File::exists)) return
+            val database = StandaloneDatabaseProvider(context.applicationContext)
+            try {
+                saved.filter(File::exists).forEach { SimpleCache.delete(it, database) }
+            } finally {
+                database.close()
+            }
+        }
 
         @Synchronized
         fun get(context: Context): CanvasCache =
             (
                 instance ?: run {
                     val database = StandaloneDatabaseProvider(context.applicationContext)
-                    val created = CanvasCache(File(context.filesDir, "canvas_cache"), database, Settings.shared.animatedArtworkCacheSize)
-                    try {
-                        created.migrateAnimatedCovers(File(context.filesDir, "animated_cover_video_cache"), database)
-                        created.also { instance = it }
-                    } catch (e: Exception) {
-                        created.release()
-                        database.close()
-                        throw e
-                    }
+                    val directory = File(context.cacheDir, TEMPORARY_DIRECTORY)
+                    SimpleCache.delete(directory, database)
+                    CanvasCache(directory, database, TEMPORARY_LIMIT_MB).also { instance = it }
                 }
-            ).also { it.setLimit(Settings.shared.animatedArtworkCacheSize) }
+            )
 
         fun key(
             songId: String,

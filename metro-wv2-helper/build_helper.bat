@@ -5,8 +5,8 @@ echo [1/3] Cleaning previous builds...
 if exist bin rmdir /s /q bin
 if exist obj rmdir /s /q obj
 
-echo [2/3] Publishing Metro WebView2 Helper (Standalone)...
-dotnet publish -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true /p:IncludeNativeLibrariesForSelfExtract=true /p:DebugType=None /p:DebugSymbols=false /p:PublishReadyToRun=true
+echo [2/3] Building Metro WebView2 Helper (.NET Framework, a part of Windows)...
+dotnet build metro-wv2-helper.csproj -c Release -p:DebugType=None -p:DebugSymbols=false -o bin\out
 
 if %errorlevel% neq 0 (
     echo.
@@ -18,8 +18,8 @@ echo [3/3] Deploying to Desktop App resources...
 set DEST=..\desktopApp\src\desktopMain\resources\windows
 if not exist "%DEST%" mkdir "%DEST%"
 
-copy /Y "bin\Release\net10.0-windows\win-x64\publish\metro-wv2-helper.exe" "%DEST%\"
+for %%f in (metro-wv2-helper.exe Microsoft.Web.WebView2.Core.dll Microsoft.Web.WebView2.WinForms.dll WebView2Loader.dll) do copy /Y "bin\out\%%f" "%DEST%\"
 
 echo.
-echo SUCCESS: Helper deployed to %DEST%\metro-wv2-helper.exe
+echo SUCCESS: Helper and its three libraries deployed to %DEST%
 pause

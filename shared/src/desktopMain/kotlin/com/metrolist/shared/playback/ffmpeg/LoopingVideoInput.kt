@@ -30,7 +30,7 @@ internal class LoopingVideoInput(
     private val url: String,
     private val headers: Map<String, String>,
     private val maxBytes: Long = 32L * 1024 * 1024,
-    private val cache: DesktopAnimatedArtworkCache? = runCatching { DesktopAnimatedArtworkCache.get() }.getOrNull(),
+    private val cache: DesktopAnimatedArtworkCache? = null,
 ) : InputStream(),
     SeekableMediaInput {
     private val lock = Any()

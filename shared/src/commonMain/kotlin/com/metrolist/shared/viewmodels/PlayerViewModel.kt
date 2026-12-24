@@ -399,11 +399,8 @@ class PlayerViewModel(
             }
         }
         viewModelScope.launch {
-            combine(
-                playerConnection.queueState,
-                snapshotFlow { Settings.shared.maxImageCacheSize != 0 },
-            ) { queue, cacheEnabled ->
-                if (cacheEnabled && queue.currentIndex >= 0) {
+            playerConnection.queueState.map { queue ->
+                if (queue.currentIndex >= 0) {
                     queue.entries
                         .asSequence()
                         .drop(queue.currentIndex + 1)

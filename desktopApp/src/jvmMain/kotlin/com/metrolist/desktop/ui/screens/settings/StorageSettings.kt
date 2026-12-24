@@ -14,46 +14,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import coil3.compose.LocalPlatformContext
 import com.metrolist.desktop.storage.DownloadManager
-import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.pickDesktopDirectory
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.animated_artwork_cache
-import com.metrolist.shared.generated.resources.cache_size_warning_message
-import com.metrolist.shared.generated.resources.cache_size_warning_title
 import com.metrolist.shared.generated.resources.cached_resolutions
 import com.metrolist.shared.generated.resources.calculating
 import com.metrolist.shared.generated.resources.change_folder
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.clear_all_downloads
 import com.metrolist.shared.generated.resources.clear_all_downloads_dialog
-import com.metrolist.shared.generated.resources.clear_animated_artwork_cache
-import com.metrolist.shared.generated.resources.clear_animated_artwork_cache_dialog
-import com.metrolist.shared.generated.resources.clear_image_cache
-import com.metrolist.shared.generated.resources.clear_image_cache_dialog
 import com.metrolist.shared.generated.resources.clear_music_video_cache
 import com.metrolist.shared.generated.resources.clear_music_video_cache_dialog
-import com.metrolist.shared.generated.resources.continue_action
-import com.metrolist.shared.generated.resources.disable
 import com.metrolist.shared.generated.resources.download_folder_unavailable
 import com.metrolist.shared.generated.resources.download_location
 import com.metrolist.shared.generated.resources.downloaded_songs
 import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.error_title
 import com.metrolist.shared.generated.resources.error_unknown
-import com.metrolist.shared.generated.resources.image_cache
 import com.metrolist.shared.generated.resources.library_offline_songs
-import com.metrolist.shared.generated.resources.max_animated_artwork_cache_size
-import com.metrolist.shared.generated.resources.max_image_cache_size
 import com.metrolist.shared.generated.resources.music_video_cache
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.reset
@@ -62,9 +47,6 @@ import com.metrolist.shared.generated.resources.settings_download_folder_summary
 import com.metrolist.shared.generated.resources.settings_reset_download_folder_summary
 import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.storage.DesktopAnimatedArtworkCache
-import com.metrolist.shared.storage.ResizableImageDiskCache
-import com.metrolist.shared.storage.cacheAllocationBytes
 import com.metrolist.shared.storage.storageUsageFraction
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.PopupContent
@@ -72,7 +54,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.StorageConfirmationDialog
 import com.metrolist.shared.ui.settings.StorageSection
 import com.metrolist.shared.ui.settings.StorageSettingRow
-import com.metrolist.shared.ui.settings.StorageSliderRow
 import com.metrolist.shared.ui.settings.StorageSummary
 import com.metrolist.shared.ui.settings.StorageUsageRow
 import com.metrolist.shared.ui.settings.settingsPageSubtitle
@@ -87,22 +68,16 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.io.File
-import kotlin.math.roundToInt
 
 private data class StorageUsage(
     val downloads: Long,
-    val images: Long,
-    val animatedArtwork: Long,
     val capacity: Long,
     val directory: String,
     val videoEntries: Int,
 )
-
-private enum class CacheType { IMAGE, ANIMATED_ARTWORK }
 
 private data class StorageConfirmation(
     val title: String,
@@ -118,25 +93,12 @@ fun StorageSettingsScreen(
 ) {
     val formatFileSize = rememberFileSizeFormatter()
     val scope = rememberCoroutineScope()
-    val context = LocalPlatformContext.current
     val visibility = LocalVisualWorkActive.current
-    val imageCache = remember { DesktopImageLoader.create(context).diskCache as ResizableImageDiskCache }
     val resolver: MusicVideoResolver = koinInject()
     var usage by remember { mutableStateOf<StorageUsage?>(null) }
-    var maxImageMb by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
-    var maxAnimatedMb by remember { mutableIntStateOf(Settings.shared.animatedArtworkCacheSize) }
-    val animatedLimits =
-        remember(maxAnimatedMb) {
-            (
-                listOf(0L, 128L, 256L, 512L, 1024L, 2048L, 4096L, 8192L, 16384L) +
-                    maxAnimatedMb.toLong()
-            ).distinct().sorted()
-        }
     var confirmation by remember { mutableStateOf<StorageConfirmation?>(null) }
     var failureMessage by remember { mutableStateOf<StringResource?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var sliderRevision by remember { mutableIntStateOf(0) }
-    val imageLimits = remember(maxImageMb) { desktopImageCacheLimitOptions(maxImageMb) }
 
     suspend fun refreshUsage(scanDownloads: Boolean = true) {
         val knownDownloads = usage?.downloads
@@ -153,8 +115,6 @@ fun StorageSettingsScreen(
                         } else {
                             checkNotNull(knownDownloads)
                         },
-                    images = imageCache.size,
-                    animatedArtwork = DesktopAnimatedArtworkCache.get().sizeBytes(),
                     capacity = directory.totalSpace,
                     directory = directory.absolutePath,
                     videoEntries = resolver.getCacheEntryCount(),
@@ -213,77 +173,12 @@ fun StorageSettingsScreen(
 
     val calculating = stringResource(Res.string.calculating)
     val unlimited = stringResource(Res.string.unlimited)
-    val disabled = stringResource(Res.string.disable)
     val downloadsTitle = stringResource(Res.string.downloads)
-    val imageTitle = stringResource(Res.string.image_cache)
-    val animatedTitle = stringResource(Res.string.animated_artwork_cache)
-
-    fun limitLabel(value: Long) =
-        when (value) {
-            -1L -> unlimited
-            0L -> disabled
-            else -> formatFileSize(value * 1024 * 1024)
-        }
 
     fun sizeLabel(bytes: Long?) = bytes?.let(formatFileSize) ?: calculating
 
-    fun requestLimit(
-        value: Long,
-        type: CacheType,
-    ) {
-        perform {
-            val actual =
-                withContext(Dispatchers.IO) {
-                    when (type) {
-                        CacheType.IMAGE -> imageCache.size
-                        CacheType.ANIMATED_ARTWORK -> DesktopAnimatedArtworkCache.get().sizeBytes()
-                    }
-                }
-            val title =
-                when (type) {
-                    CacheType.IMAGE -> imageTitle
-                    CacheType.ANIMATED_ARTWORK -> animatedTitle
-                }
-            val apply: suspend () -> Unit = {
-                withContext(Dispatchers.IO) {
-                    when (type) {
-                        CacheType.IMAGE -> {
-                            imageCache.resize(value * 1024 * 1024)
-                            Settings.shared.maxImageCacheSize = value.toInt()
-                        }
-
-                        CacheType.ANIMATED_ARTWORK -> {
-                            DesktopAnimatedArtworkCache.get().resize(value * 1024 * 1024)
-                            Settings.shared.animatedArtworkCacheSize = value.toInt()
-                        }
-                    }
-                }
-                when (type) {
-                    CacheType.IMAGE -> maxImageMb = value.toInt()
-                    CacheType.ANIMATED_ARTWORK -> maxAnimatedMb = value.toInt()
-                }
-            }
-            if (value >= 0 && actual > value * 1024 * 1024) {
-                sliderRevision++
-                confirmation =
-                    StorageConfirmation(
-                        getString(Res.string.cache_size_warning_title),
-                        getString(Res.string.cache_size_warning_message, formatFileSize(actual), title),
-                        getString(Res.string.continue_action),
-                        apply,
-                    )
-            } else {
-                apply()
-            }
-        }
-    }
-
     val clearDownloads = stringResource(Res.string.clear_all_downloads)
     val clearDownloadsMessage = stringResource(Res.string.clear_all_downloads_dialog)
-    val clearImages = stringResource(Res.string.clear_image_cache)
-    val clearImagesMessage = stringResource(Res.string.clear_image_cache_dialog)
-    val clearAnimated = stringResource(Res.string.clear_animated_artwork_cache)
-    val clearAnimatedMessage = stringResource(Res.string.clear_animated_artwork_cache_dialog)
 
     MaterialTheme(colorScheme = colorScheme) {
         Column(
@@ -296,8 +191,7 @@ fun StorageSettingsScreen(
         ) {
             if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             StorageSummary(
-                usedBytes = usage?.let { it.images + it.animatedArtwork } ?: 0L,
-                totalBytes = cacheAllocationBytes(maxImageMb, maxAnimatedMb),
+                usedBytes = usage?.downloads ?: 0L,
                 loading = usage == null,
             )
             StorageSection {
@@ -316,36 +210,6 @@ fun StorageSettingsScreen(
                         }
                     },
                     onClickLabel = clearDownloads,
-                )
-                StorageUsageRow(
-                    MetrolistIcons.Outlined.Image,
-                    imageTitle,
-                    sizeLabel(usage?.images),
-                    storageUsageFraction(usage?.images ?: 0L, maxImageMb * 1024L * 1024),
-                    onClick = {
-                        if (!busy) {
-                            confirmation =
-                                StorageConfirmation(clearImages, clearImagesMessage) {
-                                    withContext(Dispatchers.IO) { DesktopImageLoader.clearCache() }
-                                }
-                        }
-                    },
-                    onClickLabel = clearImages,
-                )
-                StorageUsageRow(
-                    MetrolistIcons.Outlined.Equalizer,
-                    animatedTitle,
-                    sizeLabel(usage?.animatedArtwork),
-                    storageUsageFraction(usage?.animatedArtwork ?: 0L, maxAnimatedMb * 1024L * 1024),
-                    onClick = {
-                        if (!busy) {
-                            confirmation =
-                                StorageConfirmation(clearAnimated, clearAnimatedMessage) {
-                                    withContext(Dispatchers.IO) { DesktopAnimatedArtworkCache.get().clear() }
-                                }
-                        }
-                    },
-                    onClickLabel = clearAnimated,
                 )
                 val clearVideo = stringResource(Res.string.clear_music_video_cache)
                 val clearVideoMessage = stringResource(Res.string.clear_music_video_cache_dialog)
@@ -409,39 +273,12 @@ fun StorageSettingsScreen(
                     }, subtitle = stringResource(Res.string.settings_reset_download_folder_summary))
                 }
             }
-            DesktopStorageSection(imageTitle, listOf("image", "cache")) {
-                StorageSliderRow(
-                    stringResource(Res.string.max_image_cache_size),
-                    "${sizeLabel(usage?.images)}/${limitLabel(maxImageMb.toLong())}",
-                    imageLimits.indexOf(maxImageMb.toLong()).coerceAtLeast(0).toFloat(),
-                    { requestLimit(imageLimits[it.roundToInt()], type = CacheType.IMAGE) },
-                    imageLimits.lastIndex,
-                    revision = sliderRevision,
-                    enabled = !busy && usage != null,
-                    isLast = true,
-                )
-            }
-            DesktopStorageSection(animatedTitle, listOf("animated", "artwork", "canvas", "cache")) {
-                StorageSliderRow(
-                    stringResource(Res.string.max_animated_artwork_cache_size),
-                    "${sizeLabel(usage?.animatedArtwork)}/${limitLabel(maxAnimatedMb.toLong())}",
-                    animatedLimits.indexOf(maxAnimatedMb.toLong()).coerceAtLeast(0).toFloat(),
-                    { requestLimit(animatedLimits[it.roundToInt()], CacheType.ANIMATED_ARTWORK) },
-                    animatedLimits.lastIndex,
-                    revision = sliderRevision,
-                    enabled = !busy && usage != null,
-                    isLast = true,
-                )
-            }
         }
         PopupContent(confirmation) { prompt ->
             StorageConfirmationDialog(
                 prompt.title,
                 prompt.message,
-                onDismiss = {
-                    confirmation = null
-                    sliderRevision++
-                },
+                onDismiss = { confirmation = null },
                 onConfirm = {
                     confirmation = null
                     perform(action = prompt.action)

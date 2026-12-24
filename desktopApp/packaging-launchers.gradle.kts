@@ -402,6 +402,9 @@ fun registerWindowsPortableArchive(
                 setOf(
                     "metro-wv2-helper.exe",
                     "metro-wv2-helper.exe.sha256",
+                    "Microsoft.Web.WebView2.Core.dll",
+                    "Microsoft.Web.WebView2.WinForms.dll",
+                    "WebView2Loader.dll",
                 )
             val packagedFiles =
                 directory

@@ -9,9 +9,6 @@ import android.content.res.Configuration
 import android.widget.Toast
 import androidx.media3.datasource.DefaultHttpDataSource
 import coil3.ImageLoader
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
 import com.metrolist.android.R
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.player.canvasCacheIdentity
@@ -31,7 +28,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.YouTubeCanvasMode
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.theme.DefaultThemeColor
-import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.viewmodels.PlayerArtworkColors
 import com.metrolist.shared.viewmodels.PlayerPlatformServices
 import com.metrolist.shared.viewmodels.PlayerViewModel.MusicVideoCanvas
@@ -39,11 +35,9 @@ import com.metrolist.shared.youtube.extraction.models.automaticVideoMaxHeight
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class AndroidPlayerPlatformServices(
     private val context: Context,
@@ -153,7 +147,7 @@ class AndroidPlayerPlatformServices(
             } else {
                 cacheKey
             }
-        if (!preload || Settings.shared.animatedArtworkCacheSize == 0) {
+        if (!preload) {
             return canvas.copy(cacheKey = streamingKey)
         }
         val resource = canvas.resource

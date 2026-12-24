@@ -156,7 +156,7 @@ class MediaArtworkProvider : ContentProvider() {
                     val loader = appContext.imageLoader
                     val cache = loader.diskCache
                     try {
-                        openMediaArtwork(cache, url)
+                        openMediaArtwork(appContext, cache, url)
                     } catch (_: FileNotFoundException) {
                         if (url.toUri().scheme != "https") throw FileNotFoundException()
                         val result =
@@ -170,7 +170,7 @@ class MediaArtworkProvider : ContentProvider() {
                                     .build(),
                             )
                         try {
-                            openMediaArtwork(cache, url)
+                            openMediaArtwork(appContext, cache, url)
                         } catch (_: FileNotFoundException) {
                             val image = (result as? SuccessResult)?.image ?: throw FileNotFoundException()
                             val file = File.createTempFile("media-artwork-", ".png", appContext.cacheDir)
@@ -212,7 +212,7 @@ class MediaArtworkProvider : ContentProvider() {
             } catch (error: Exception) {
                 return retainedArtwork?.descriptor ?: throw error
             }
-        val fallback = findCurrentArtwork(cache, url, initial = retainedArtwork) ?: return null
+        val fallback = findCurrentArtwork(context, cache, url, initial = retainedArtwork) ?: return null
         if (fallback.detail >= CURRENT_ARTWORK_TARGET_PX) return fallback.descriptor
         return preferCurrentArtwork(
             fallback = fallback.descriptor,
@@ -228,7 +228,7 @@ class MediaArtworkProvider : ContentProvider() {
                         fetchArtwork(context, url, key)
                     }
                 val imageDetail = image?.let { artworkDetail(it.width, it.height) } ?: 0
-                findCurrentArtwork(cache, url, minimumDetail = maxOf(fallback.detail + 1, imageDetail))?.descriptor
+                findCurrentArtwork(context, cache, url, minimumDetail = maxOf(fallback.detail + 1, imageDetail))?.descriptor
                     ?: image?.takeIf { imageDetail > fallback.detail }?.openArtworkBitmap(context)
             },
         )
@@ -268,19 +268,28 @@ class MediaArtworkProvider : ContentProvider() {
 }
 
 internal fun openMediaArtwork(
+    context: Context,
     cache: DiskCache?,
     url: String,
 ): ParcelFileDescriptor {
     for (key in (listOf(url) + artworkCacheCandidates(url, 1)).distinct()) {
         cache?.openSnapshot(key)?.use {
-            val file = it.data.toFile()
-            if (file.length() > 0) {
-                // Open the descriptor before releasing the snapshot so eviction cannot race the open.
-                return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-            }
+            val bytes = cache.fileSystem.read(it.data) { readByteArray() }
+            if (bytes.isNotEmpty()) return bytes.openArtwork(context)
         }
     }
     throw FileNotFoundException()
+}
+
+// Other apps can only read a real file. It is deleted as soon as it is open, so nothing stays on the phone.
+private fun ByteArray.openArtwork(context: Context): ParcelFileDescriptor {
+    val file = File.createTempFile("media-artwork-", ".img", context.cacheDir)
+    try {
+        file.writeBytes(this)
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+    } finally {
+        file.delete()
+    }
 }
 
 private suspend fun fetchArtwork(
@@ -373,7 +382,19 @@ private fun File.openSizedArtwork(minimumDetail: Int = 1): SizedArtwork? {
     }
 }
 
+private fun ByteArray.openSizedArtwork(
+    context: Context,
+    minimumDetail: Int,
+): SizedArtwork? {
+    if (isEmpty()) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(this, 0, size, bounds)
+    val detail = artworkDetail(bounds.outWidth, bounds.outHeight)
+    return if (detail < minimumDetail) null else SizedArtwork(openArtwork(context), detail)
+}
+
 private fun findCurrentArtwork(
+    context: Context,
     cache: DiskCache?,
     url: String,
     initial: SizedArtwork? = null,
@@ -385,8 +406,8 @@ private fun findCurrentArtwork(
             val bestDetail = best?.detail ?: 0
             if (bestDetail >= maxOf(CURRENT_ARTWORK_TARGET_PX, minimumDetail)) break
             cache?.openSnapshot(key)?.use {
-                // Open the descriptor before releasing the snapshot so eviction cannot race the open.
-                val candidate = it.data.toFile().openSizedArtwork(maxOf(minimumDetail, bestDetail + 1))
+                val candidate =
+                    cache.fileSystem.read(it.data) { readByteArray() }.openSizedArtwork(context, maxOf(minimumDetail, bestDetail + 1))
                 if (candidate != null) {
                     best?.let { val _ = runCatching { it.descriptor.close() } }
                     best = candidate

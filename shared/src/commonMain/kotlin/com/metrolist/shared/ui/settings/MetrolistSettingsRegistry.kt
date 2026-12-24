@@ -50,22 +50,11 @@ fun rememberMetrolistSettingsRegistry(
                                     Res.string.downloads,
                                     Res.string.download_location,
                                     Res.string.clear_all_downloads,
-                                    Res.string.song_cache,
-                                    Res.string.max_song_cache_size,
-                                    Res.string.clear_song_cache,
-                                    Res.string.image_cache,
-                                    Res.string.max_image_cache_size,
-                                    Res.string.clear_image_cache,
                                 ),
                             )
-                            if (host.platform != SettingsPlatform.ANDROID) {
-                                add(Res.string.enable_song_cache)
-                            }
                             if (host.platform == SettingsPlatform.ANDROID) {
                                 addAll(
                                     listOf(
-                                        Res.string.song_cache_location,
-                                        Res.string.song_cache_directory,
                                         Res.string.music_video_quality,
                                     ),
                                 )
@@ -78,9 +67,6 @@ fun rememberMetrolistSettingsRegistry(
                                     listOf(
                                         Res.string.change_folder,
                                         Res.string.clear_music_video_cache,
-                                        Res.string.animated_artwork_cache,
-                                        Res.string.max_animated_artwork_cache_size,
-                                        Res.string.clear_animated_artwork_cache,
                                     ),
                                 )
                             }
