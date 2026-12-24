@@ -88,6 +88,7 @@ import androidx.compose.ui.window.rememberWindowState
 import coil3.compose.setSingletonImageLoaderFactory
 import com.materialkolor.ktx.isLight
 import com.materialkolor.utils.ColorUtils
+import com.metrolist.desktop.auth.WindowsSignInProfile
 import com.metrolist.desktop.backup.DesktopAutomaticBackupScheduler
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
 import com.metrolist.desktop.crash.DesktopCrashRecovery
@@ -1328,6 +1329,7 @@ private fun runDesktopApp(args: Array<String>) {
         }
         fetchAnonymousVisitorData()
 
+        if (OsUtil.isWindows) WindowsSignInProfile.install(applicationScope)
         AuthState.loadSession()
         PlayerState.onDependenciesReady()
         if (!settings.credentialsPending || (!isLinux && !OsUtil.isMac)) {

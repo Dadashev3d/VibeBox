@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.desktop.auth.WebView2UnavailableException
+import com.metrolist.desktop.auth.WindowsSignInProfile
 import com.metrolist.desktop.auth.readWindowsLoginHelperOutput
+import com.metrolist.desktop.auth.windowsLoginHelperExecutable
 import com.metrolist.desktop.ui.DesktopDensityProvider
 import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
@@ -101,6 +103,7 @@ import com.metrolist.shared.utils.clearWebCookies
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -510,6 +513,15 @@ private fun WindowsAccountContent(
     }
 }
 
+private fun loginHelperCookie(output: String): String? =
+    output.takeIf(String::isNotBlank)?.let {
+        Json
+            .parseToJsonElement(it)
+            .jsonObject["cookie"]
+            ?.jsonPrimitive
+            ?.content
+    }
+
 @Composable
 private fun WindowsHelperContent(
     onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
@@ -527,30 +539,28 @@ private fun WindowsHelperContent(
                 isRunning = true
                 status = WindowsLoginStatus.Launching
 
-                val helperExeName = "metro-wv2-helper.exe"
-                val resourcesDir = System.getProperty("compose.application.resources.dir")
-                val helperExe =
-                    if (resourcesDir != null) {
-                        val dir = File(resourcesDir)
-                        File(dir, "windows/$helperExeName").takeIf { it.exists() }
-                            ?: File(dir, helperExeName)
-                    } else {
-                        File("desktopApp/src/desktopMain/resources/windows/$helperExeName").takeIf { it.exists() }
-                            ?: File("src/desktopMain/resources/windows/$helperExeName")
-                    }
-
+                val helperExe = windowsLoginHelperExecutable()
                 if (!helperExe.exists()) {
                     status = WindowsLoginStatus.HelperNotFound
                     isRunning = false
                     return@launch
                 }
 
+                val browser = WindowsSignInProfile.instance
+                val profile = browser.create()
+                var signedInCookie: String? = null
                 val command =
                     buildList {
                         add(helperExe.absolutePath)
+                        addAll(listOf("--profile", profile.absolutePath))
                         if (loginUrl != null) addAll(listOf("--login-url", loginUrl))
                     }
-                val content = readWindowsLoginHelperOutput(ProcessBuilder(command))
+                val content =
+                    try {
+                        readWindowsLoginHelperOutput(ProcessBuilder(command)).also { signedInCookie = loginHelperCookie(it) }
+                    } finally {
+                        withContext(NonCancellable + Dispatchers.IO) { browser.finish(profile, signedInCookie) }
+                    }
 
                 if (content.isNotBlank()) {
                     val json = Json.parseToJsonElement(content).jsonObject

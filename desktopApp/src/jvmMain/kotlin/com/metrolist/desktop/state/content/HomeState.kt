@@ -17,6 +17,7 @@ import androidx.compose.runtime.snapshotFlow
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.liked_songs
@@ -37,6 +38,7 @@ import com.metrolist.shared.model.isQuickPicksSection
 import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.shared.viewmodels.uncategorizedHomeSections
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -60,7 +62,9 @@ object HomeState {
 
     init {
         AppState.scope.launch {
-            homeViewModel.uiState.collect { state ->
+            combine(homeViewModel.uiState, YouTubeSessionState.isRechecking) { state, rechecking ->
+                if (rechecking) state.waitingForSignIn() else state
+            }.collect { state ->
                 uiState = state.forDesktopDiscovery()
                 homePageData =
                     HomePageData(
@@ -152,6 +156,10 @@ object HomeState {
         }
     }
 }
+
+/** The page is loaded anew as soon as the sign-in is accepted again, so its refusal is not shown until then. */
+internal fun HomeViewModel.HomeUiState.waitingForSignIn(): HomeViewModel.HomeUiState =
+    if ((error as? YouTubeRequestError.Http)?.status == 401) copy(error = null, isLoading = true) else this
 
 internal fun HomeViewModel.HomeUiState.forDesktopDiscovery(): HomeViewModel.HomeUiState {
     val userPlaylistIds = userPlaylists.mapTo(mutableSetOf()) { it.id.removePrefix("VL") }

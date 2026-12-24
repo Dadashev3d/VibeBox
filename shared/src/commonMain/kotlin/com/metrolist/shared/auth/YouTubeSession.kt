@@ -28,6 +28,15 @@ object YouTubeSessionState {
     /** YouTube refused the session and then accepted it again, so data loaded in between has to be loaded anew. */
     val sessionConfirmed: SharedFlow<Unit> = _sessionConfirmed.asSharedFlow()
 
+    private val _isRechecking = MutableStateFlow(false)
+
+    /** YouTube refused the session and the app is still trying to keep it, so a refused page is not the last word. */
+    val isRechecking: StateFlow<Boolean> = _isRechecking.asStateFlow()
+
+    internal fun setRechecking(value: Boolean) {
+        _isRechecking.value = value
+    }
+
     internal fun notifySessionConfirmed() {
         _sessionConfirmed.tryEmit(Unit)
     }

@@ -1,6 +1,7 @@
 package com.metrolist.shared.auth
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.settings.Settings
@@ -90,6 +91,7 @@ class YouTubeSessionRecheckTest {
     private fun TestScope.recheck(
         live: Checks,
         stored: Checks = Checks(SignInCheck.REJECTED),
+        renewSignIn: suspend () -> Boolean = { false },
     ) = YouTubeSessionRecheck(
         scope = backgroundScope,
         innerTube = innerTube,
@@ -99,6 +101,7 @@ class YouTubeSessionRecheckTest {
         restoreStored = { AuthManager().restorePersistedSession() },
         onSignedOut = YouTubeSessionState::notifyExpiredSession,
         refresh = { refreshes++ },
+        renewSignIn = renewSignIn,
         timeSource = testScheduler.timeSource,
     )
 
@@ -269,6 +272,153 @@ class YouTubeSessionRecheckTest {
             assertEquals(innerTube.cookie, Settings.shared.innerTubeCookie)
             assertEquals("", Settings.shared.youTubeCookieUpdates)
             assertEquals(1, refreshes)
+        }
+
+    private val rechecking get() = YouTubeSessionState.isRechecking.value
+
+    private fun offerNew() = YouTubeCookieUpdates.offer(STORED, STORED.replace("old", "new"))
+
+    @Test
+    fun refusedCopyIsReplacedByTheOneFromTheBrowserWithoutAsking() =
+        runTest {
+            val live = Checks(SignInCheck.REJECTED)
+            recheck(live, Checks(SignInCheck.ACCEPTED), ::offerNew).suspect(innerTube.sessionSnapshot())
+            assertTrue(rechecking)
+            pass(4.seconds)
+
+            assertEquals(listOf(3L), live.times)
+            assertEquals(STORED.replace("old", "new"), innerTube.cookie)
+            assertEquals(innerTube.cookie, Settings.shared.innerTubeCookie)
+            assertEquals("account", innerTube.dataSyncId)
+            assertFalse(noticeShown)
+            assertFalse(rechecking)
+            assertEquals(1, refreshes)
+        }
+
+    @Test
+    fun refusedBrowserCopyAsksToSignInAndIsReadAgainLater() =
+        runTest {
+            var reads = 0
+            val stored = Checks(SignInCheck.REJECTED, SignInCheck.REJECTED, SignInCheck.REJECTED, SignInCheck.ACCEPTED)
+            val recheck =
+                recheck(Checks(SignInCheck.REJECTED), stored) {
+                    reads++
+                    YouTubeCookieUpdates.offer(STORED, STORED.replace("old", "new$reads"))
+                }
+            recheck.suspect(innerTube.sessionSnapshot())
+            pass(30.seconds)
+            assertTrue(rechecking)
+            pass(20.seconds)
+            assertTrue(noticeShown)
+            assertFalse(rechecking)
+            assertEquals(1, reads)
+            pass(6.minutes)
+            assertEquals(2, reads)
+            assertFalse(noticeShown)
+            assertEquals(STORED.replace("old", "new2"), innerTube.cookie)
+            assertEquals(1, refreshes)
+        }
+
+    @Test
+    fun anotherRefusalRightAfterAnAcceptedCheckReadsTheBrowser() =
+        runTest {
+            var reads = 0
+            val recheck =
+                recheck(Checks(SignInCheck.ACCEPTED), Checks(SignInCheck.ACCEPTED)) {
+                    reads++
+                    offerNew()
+                }
+            recheck.suspect(innerTube.sessionSnapshot())
+            pass(5.seconds)
+            assertEquals(0, reads)
+            assertEquals(STORED, innerTube.cookie)
+            recheck.suspect(innerTube.sessionSnapshot())
+            pass(5.seconds)
+            assertEquals(1, reads)
+            assertEquals(STORED.replace("old", "new"), innerTube.cookie)
+            assertEquals(2, refreshes)
+            assertFalse(noticeShown)
+        }
+
+    @Test
+    fun signOutWhileTheBrowserIsReadStaysSignedOut() =
+        runTest {
+            recheck(Checks(SignInCheck.REJECTED), Checks(SignInCheck.ACCEPTED)) {
+                invalidateYouTubeSession(innerTube)
+                offerNew()
+            }.suspect(innerTube.sessionSnapshot())
+            pass(5.hours)
+            assertNull(innerTube.cookie)
+            assertEquals("", Settings.shared.innerTubeCookie)
+            assertEquals("", Settings.shared.youTubeCookieUpdates)
+            assertFalse(rechecking)
+            assertEquals(0, refreshes)
+        }
+
+    @Test
+    fun pagesStopWaitingWithoutAConnectionAndAfterCancel() =
+        runTest {
+            val recheck = recheck(Checks(SignInCheck.UNKNOWN))
+            recheck.suspect(innerTube.sessionSnapshot())
+            assertTrue(rechecking)
+            pass(4.seconds)
+            assertFalse(rechecking)
+            recheck.cancel()
+            recheck.suspect(innerTube.sessionSnapshot())
+            assertTrue(rechecking)
+            recheck.cancel()
+            pass(1.seconds)
+            assertFalse(rechecking)
+        }
+
+    @Test
+    fun onlyANewerCopyOfTheStoredSignInIsTaken() {
+        assertFalse(YouTubeCookieUpdates.offer("SAPISID=other", "SAPISID=other; SID=new"))
+        assertFalse(YouTubeCookieUpdates.offer(STORED, "SID=new"))
+        assertFalse(YouTubeCookieUpdates.offer(STORED, STORED))
+        assertFalse(YouTubeCookieUpdates.isPending())
+        assertTrue(YouTubeCookieUpdates.offer(STORED, "$STORED; VISITOR_INFO1_LIVE=x".replace("cc", "dd")))
+        assertEquals("SID=sid; __Secure-3PSIDTS=old; SIDCC=dd; SAPISID=secret; VISITOR_INFO1_LIVE=x", YouTubeCookieUpdates.renewedCookie())
+    }
+
+    @Test
+    fun renewalNeedsAProviderAndASignIn() =
+        runBlocking {
+            try {
+                assertFalse(YouTubeSignInRenewal.renew())
+                YouTubeSignInRenewal.provider = { error("no browser") }
+                assertFalse(YouTubeSignInRenewal.renew())
+                YouTubeSignInRenewal.provider = { it.replace("old", "new") }
+                assertTrue(YouTubeSignInRenewal.renew())
+                assertTrue(YouTubeCookieUpdates.isPending())
+                Settings.shared.innerTubeCookie = ""
+                assertFalse(YouTubeSignInRenewal.renew())
+            } finally {
+                YouTubeSignInRenewal.provider = null
+            }
+        }
+
+    @Test
+    fun refusedHomePageReportsTheSession() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond("{}", HttpStatusCode.Unauthorized, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            val tube = InnerTube(client, retryDelay = {}).apply { replaceSession(STORED, "visitor", "account", "0", true) }
+            val rejected = mutableListOf<InnerTube.SessionSnapshot>()
+            val repository = YouTubeRepository(tube, onSessionRejected = { rejected += it })
+            val error = runCatching { repository.getHomePageData() }.exceptionOrNull()
+            assertEquals(HttpStatusCode.Unauthorized, (error as? InnerTubeHttpException)?.status)
+            assertEquals(listOf(tube.sessionSnapshot()), rejected)
+            assertTrue(runCatching { repository.getHomePageData(setLogin = false) }.isFailure)
+            tube.replaceSession(null, "visitor", null, "0", false)
+            assertTrue(runCatching { repository.getHomePageData() }.isFailure)
+            assertEquals(1, rejected.size)
+            tube.close()
+            client.close()
         }
 
     private fun accept(

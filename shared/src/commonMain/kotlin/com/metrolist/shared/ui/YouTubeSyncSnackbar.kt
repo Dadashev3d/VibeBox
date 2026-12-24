@@ -24,8 +24,10 @@ fun YouTubeSyncSnackbar(snackbarHostState: SnackbarHostState) {
     LaunchedEffect(snackbarHostState) {
         var dismissedFailure: YouTubeSyncState.Failure? = null
         YouTubeSyncState.failures
-            .combine(PlaybackNetworkStateStore.state) { failures, network ->
-                if (network.connected) failures.values.firstOrNull() else null
+            .combine(YouTubeSessionState.isRechecking) { failures, rechecking ->
+                failures.values.firstOrNull().takeUnless { rechecking }
+            }.combine(PlaybackNetworkStateStore.state) { failure, network ->
+                failure.takeIf { network.connected }
             }.distinctUntilChanged()
             .collectLatest { current ->
                 val failure = current ?: return@collectLatest

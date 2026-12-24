@@ -608,7 +608,7 @@ class YouTubeRepository(
         getAccountInfo()
     }
 
-    private val browseOperations = YouTubeBrowseOperations(innerTube, ::recheckRejectedAuthentication)
+    private val browseOperations = YouTubeBrowseOperations(innerTube, ::recheckRejectedAuthentication) { onSessionRejected?.invoke(it) }
 
     suspend fun getHomePageData(
         params: String? = null,

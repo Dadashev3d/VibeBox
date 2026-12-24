@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -17,6 +18,8 @@ namespace MetroWv2Helper
         private static string? _outputPath;
         private static string _provider = "youtube";
         private static string? _loginUrl;
+        private static string? _profile;
+        private static bool _renew;
 
         [STAThread]
         static void Main(string[] args)
@@ -39,11 +42,21 @@ namespace MetroWv2Helper
                 {
                     _provider = args[i + 1].ToLowerInvariant();
                 }
+                else if (args[i] == "--profile" && i + 1 < args.Length)
+                {
+                    _profile = Path.GetFullPath(args[i + 1]);
+                }
+                else if (args[i] == "--renew")
+                {
+                    _renew = true;
+                }
             }
+
+            if (_renew && (_profile == null || !Directory.Exists(_profile))) throw new ArgumentException("No sign-in to renew");
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new LoginForm(_outputPath, _provider, _loginUrl));
+            Application.Run(new LoginForm(_outputPath, _provider, _loginUrl, _profile, _renew));
         }
     }
 
@@ -58,11 +71,28 @@ namespace MetroWv2Helper
         private bool _extracting;
         private string? _userDataFolder;
 
+        // The browser that signed in is kept here, because only it can renew the cookies YouTube replaces all the time.
+        private readonly string? _profile;
+
+        // Reads the cookies again from the kept browser, without a window the user can see.
+        private readonly bool _renew;
+        private readonly Timer _renewalTimer = new() { Interval = 1000 };
+        private int _renewalSeconds;
+        private bool _askedAccounts;
+
         // Metrolist reads this exit code to point the user to Token login.
         private const int WebView2UnavailableExitCode = 3;
 
-        public LoginForm(string? outputPath, string provider, string? loginUrl)
+        // The kept browser is signed out too, so only the user can sign in again.
+        private const int SignedOutExitCode = 4;
+
+        // A page replaces the cookies shortly after it opens. A copy taken earlier would soon be refused.
+        private const int SettleMilliseconds = 4000;
+
+        public LoginForm(string? outputPath, string provider, string? loginUrl, string? profile, bool renew)
         {
+            _profile = profile;
+            _renew = renew;
             _outputPath = outputPath;
             _provider = provider;
             _loginUrl = loginUrl;
@@ -73,6 +103,28 @@ namespace MetroWv2Helper
 
             _webView = new WebView2 { Dock = DockStyle.Fill };
             Controls.Add(_webView);
+            if (renew) HideFromUser();
+        }
+
+        protected override bool ShowWithoutActivation => _renew;
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                const int toolWindow = 0x80, noActivate = 0x08000000;
+                var parameters = base.CreateParams;
+                if (_renew) parameters.ExStyle |= toolWindow | noActivate;
+                return parameters;
+            }
+        }
+
+        private void HideFromUser()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            Location = new System.Drawing.Point(-32000, -32000);
         }
 
         // A failure closes the window. In the constructor that ended in a crash instead of the exit code.
@@ -86,13 +138,13 @@ namespace MetroWv2Helper
         {
             try
             {
-                _userDataFolder = Path.Combine(Path.GetTempPath(), "VibeBox-login-" + Guid.NewGuid().ToString("N"));
+                _userDataFolder = _profile ?? Path.Combine(Path.GetTempPath(), "VibeBox-login-" + Guid.NewGuid().ToString("N"));
 
                 try
                 {
                     var env = await CoreWebView2Environment.CreateAsync(null, _userDataFolder);
                     var controllerOptions = env.CreateCoreWebView2ControllerOptions();
-                    controllerOptions.IsInPrivateModeEnabled = true;
+                    controllerOptions.IsInPrivateModeEnabled = _profile == null;
                     await _webView.EnsureCoreWebView2Async(env, controllerOptions);
                 }
                 catch (Exception ex)
@@ -103,11 +155,19 @@ namespace MetroWv2Helper
                     return;
                 }
 
+                _webView.CoreWebView2.IsMuted = _renew;
+                if (_renew)
+                {
+                    _webView.CoreWebView2.NewWindowRequested += (_, request) => request.Handled = true;
+                    _renewalTimer.Tick += (_, _) => WatchRenewal();
+                    _renewalTimer.Start();
+                }
                 _webView.CoreWebView2.SourceChanged += OnSourceChanged;
                 _extractionTimer.Tick += async (_, _) => await ExtractForCurrentSourceAsync();
                 _extractionTimer.Start();
                 string loginUrl = _provider == "spotify"
                     ? "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+                    : _renew ? "https://music.youtube.com/"
                     : _loginUrl ?? "https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com";
                 _webView.CoreWebView2.Navigate(loginUrl);
             }
@@ -121,9 +181,68 @@ namespace MetroWv2Helper
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             _extractionTimer.Dispose();
-            _webView.Dispose();
-            if (_userDataFolder != null) TryDeleteDirectory(_userDataFolder);
+            _renewalTimer.Dispose();
+            if (_profile == null)
+            {
+                _webView.Dispose();
+                if (_userDataFolder != null) TryDeleteDirectory(_userDataFolder);
+            }
+            else
+            {
+                CloseKeptBrowser();
+                // An unfinished sign-in leaves nothing worth keeping.
+                if (!_completion.IsCompleted && !_renew) TryDeleteDirectory(_profile);
+                else RemoveCaches(_profile);
+            }
             base.OnFormClosed(e);
+        }
+
+        // The browser writes the cookies to the disk while it closes.
+        private void CloseKeptBrowser()
+        {
+            Process? browser = null;
+            try
+            {
+                if (_webView.CoreWebView2 != null) browser = Process.GetProcessById((int)_webView.CoreWebView2.BrowserProcessId);
+            }
+            catch (Exception)
+            {
+                // It has already closed.
+            }
+            _webView.Dispose();
+            if (browser == null) return;
+            using (browser)
+            {
+                for (var wait = 0; wait < 100 && !browser.WaitForExit(50); wait++) Application.DoEvents();
+            }
+        }
+
+        // Pages and pictures are not needed for the next renewal, only the sign-in is.
+        private static void RemoveCaches(string profile)
+        {
+            var browser = Path.Combine(profile, "EBWebView");
+            if (!Directory.Exists(browser)) return;
+            foreach (var name in new[] { "Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "Service Worker" })
+                TryDeleteDirectory(Path.Combine(browser, "Default", name));
+            foreach (var name in new[] { "GrShaderCache", "ShaderCache", "GraphiteDawnCache", "component_crx_cache", "Crashpad", "BrowserMetrics" })
+                TryDeleteDirectory(Path.Combine(browser, name));
+        }
+
+        private void WatchRenewal()
+        {
+            if (_completion.IsCompleted || _extracting) return;
+            _renewalSeconds++;
+            // YouTube forgot the sign-in: the Google account may still be signed in and opens YouTube again by itself.
+            if (_renewalSeconds >= 12 && !_askedAccounts)
+            {
+                _askedAccounts = true;
+                _webView.CoreWebView2.Navigate("https://accounts.google.com/ServiceLogin?passive=true&continue=https%3A%2F%2Fmusic.youtube.com%2F");
+            }
+            else if (_renewalSeconds >= 35)
+            {
+                Environment.ExitCode = SignedOutExitCode;
+                Close();
+            }
         }
 
         private static void TryDeleteDirectory(string path)
@@ -188,37 +307,50 @@ namespace MetroWv2Helper
         {
             try
             {
-                var cookieManager = _webView.CoreWebView2.CookieManager;
-
-                var musicCookies = await cookieManager.GetCookiesAsync("https://music.youtube.com");
-                var youtubeCookies = await cookieManager.GetCookiesAsync("https://www.youtube.com");
-
-                var allCookies = new Dictionary<string, string>();
-                foreach (var c in youtubeCookies) allCookies[c.Name] = c.Value;
-                foreach (var c in musicCookies) allCookies[c.Name] = c.Value;
-
-                // Read one page snapshot; cookies can arrive before ytcfg is populated.
-                string snapshot = await _webView.CoreWebView2.ExecuteScriptAsync(@"(() => {
-                    const yt = window.yt?.config_;
-                    const cfg = window.ytcfg?.data_;
-                    const index = yt?.SESSION_INDEX ?? cfg?.SESSION_INDEX;
-                    return {
-                        visitorData: yt?.VISITOR_DATA || cfg?.VISITOR_DATA,
-                        dataSyncId: yt?.DATASYNC_ID || cfg?.DATASYNC_ID,
-                        authUser: index == null ? null : String(index)
-                    };
-                })()");
-                var result = LoginCompletion.ReadYouTubeCredentials(allCookies, snapshot);
+                if (_profile != null)
+                {
+                    if (await ReadYouTubeAsync() == null) return;
+                    if (!_renew) Hide();
+                    await Task.Delay(SettleMilliseconds);
+                }
+                var result = await ReadYouTubeAsync();
                 if (result != null && WriteResult(result))
                 {
-                    cookieManager.DeleteAllCookies();
+                    if (_profile == null) _webView.CoreWebView2.CookieManager.DeleteAllCookies();
                     Close();
                 }
+                else if (_profile != null && !_renew) Show();
             }
             catch (Exception ex)
             {
                 Console.Error.WriteLine("Extraction failed: " + ex.Message);
             }
+        }
+
+        private async Task<YouTubeCredentials?> ReadYouTubeAsync()
+        {
+            var cookieManager = _webView.CoreWebView2.CookieManager;
+
+            var musicCookies = await cookieManager.GetCookiesAsync("https://music.youtube.com");
+            var youtubeCookies = await cookieManager.GetCookiesAsync("https://www.youtube.com");
+
+            var allCookies = new Dictionary<string, string>();
+            foreach (var c in youtubeCookies) allCookies[c.Name] = c.Value;
+            foreach (var c in musicCookies) allCookies[c.Name] = c.Value;
+
+            // Read one page snapshot; cookies can arrive before ytcfg is populated.
+            string snapshot = await _webView.CoreWebView2.ExecuteScriptAsync(@"(() => {
+                const yt = window.yt?.config_;
+                const cfg = window.ytcfg?.data_;
+                const index = yt?.SESSION_INDEX ?? cfg?.SESSION_INDEX;
+                return {
+                    visitorData: yt?.VISITOR_DATA || cfg?.VISITOR_DATA,
+                    dataSyncId: yt?.DATASYNC_ID || cfg?.DATASYNC_ID,
+                    authUser: index == null ? null : String(index),
+                    loggedIn: yt?.LOGGED_IN ?? cfg?.LOGGED_IN ?? null
+                };
+            })()");
+            return LoginCompletion.ReadYouTubeCredentials(allCookies, snapshot, _renew);
         }
 
         private bool WriteResult<T>(T result) => _completion.TryWrite(result, payload =>

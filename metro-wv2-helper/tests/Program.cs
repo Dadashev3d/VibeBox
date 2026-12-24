@@ -18,6 +18,11 @@ var payload = LoginCompletion.ReadYouTubeCredentials(cookies, complete)!;
 Check(payload.authUser == "3" && payload.dataSyncId == "channel" && payload.visitorData == "visitor");
 Check(LoginCompletion.ReadYouTubeCredentials(cookies, complete.Replace("channel||account", "||account"))!.dataSyncId == "account");
 
+// A renewal must not take cookies of a page that is signed out.
+Check(LoginCompletion.ReadYouTubeCredentials(cookies, complete, requireSignedIn: true) == null);
+Check(LoginCompletion.ReadYouTubeCredentials(cookies, complete.Replace("}", ",\"loggedIn\":false}"), requireSignedIn: true) == null);
+Check(LoginCompletion.ReadYouTubeCredentials(cookies, complete.Replace("}", ",\"loggedIn\":true}"), requireSignedIn: true) != null);
+
 // Configuration may become available without another navigation.
 var late = new LoginCompletion();
 var writes = 0;

@@ -35,7 +35,7 @@ namespace MetroWv2Helper
             }
         }
 
-        public static YouTubeCredentials? ReadYouTubeCredentials(IReadOnlyDictionary<string, string> cookies, string snapshot)
+        public static YouTubeCredentials? ReadYouTubeCredentials(IReadOnlyDictionary<string, string> cookies, string snapshot, bool requireSignedIn = false)
         {
             if (!new[] { "SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID" }
                 .Any(name => cookies.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value))) return null;
@@ -43,6 +43,8 @@ namespace MetroWv2Helper
             {
                 if (new JavaScriptSerializer().DeserializeObject(snapshot) is not Dictionary<string, object> root) return null;
                 string? Read(string name) => root.TryGetValue(name, out var value) ? value as string : null;
+                // Old cookies are still there when YouTube no longer accepts them, so a renewal needs the word of the page.
+                if (requireSignedIn && !(root.TryGetValue("loggedIn", out var loggedIn) && loggedIn is true)) return null;
                 var visitor = Read("visitorData");
                 var dataSyncId = Read("dataSyncId")?.Split(new[] { "||" }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
                 var authUser = Read("authUser");

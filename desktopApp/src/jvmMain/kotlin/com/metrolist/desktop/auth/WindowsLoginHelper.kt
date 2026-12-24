@@ -4,11 +4,23 @@ import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** metro-wv2-helper could not create a WebView2 environment, so the runtime is missing or blocked by policy. */
 internal class WebView2UnavailableException : IllegalStateException("WebView2 is unavailable")
+
+internal fun windowsLoginHelperExecutable(): File {
+    val name = "metro-wv2-helper.exe"
+    val resources = System.getProperty("compose.application.resources.dir")?.let(::File)
+    return if (resources != null) {
+        File(resources, "windows/$name").takeIf(File::exists) ?: File(resources, name)
+    } else {
+        File("desktopApp/src/desktopMain/resources/windows/$name").takeIf(File::exists)
+            ?: File("src/desktopMain/resources/windows/$name")
+    }
+}
 
 internal suspend fun readWindowsLoginHelperOutput(builder: ProcessBuilder): String =
     withContext(Dispatchers.IO) {

@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.YouTubeDataPage
 import com.metrolist.innertubex.models.response.BrowseResponse
@@ -16,6 +17,7 @@ import com.metrolist.shared.api.YouTubeResponseParser.runText
 import com.metrolist.shared.api.YouTubeResponseParser.secondarySectionList
 import com.metrolist.shared.api.YouTubeResponseParser.sectionListRenderer
 import com.metrolist.shared.api.YouTubeResponseParser.shelfNavigationEndpoint
+import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.model.Chip
@@ -26,7 +28,9 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.cancel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -43,6 +47,7 @@ import kotlinx.serialization.json.jsonPrimitive
 internal class YouTubeBrowseOperations(
     private val innerTube: InnerTube,
     private val onAuthenticationRejected: suspend (InnerTube.SessionSnapshot) -> Unit,
+    private val onSessionRefused: (InnerTube.SessionSnapshot) -> Unit = {},
 ) {
     private companion object {
         const val TAG = "YouTubeRepository"
@@ -58,13 +63,26 @@ internal class YouTubeBrowseOperations(
             val session = innerTube.sessionSnapshot()
             val revision = SongLikeState.voteObservationRevision()
             val httpResponse =
-                innerTube.browse(
-                    YouTubeClient.WEB_REMIX,
-                    browseId = browseId,
-                    params = params,
-                    setLogin = setLogin,
-                )
-            check(httpResponse.status.isSuccess()) { "Home browse failed with HTTP ${httpResponse.status.value}" }
+                try {
+                    val answer =
+                        innerTube.browse(
+                            YouTubeClient.WEB_REMIX,
+                            browseId = browseId,
+                            params = params,
+                            setLogin = setLogin,
+                        )
+                    if (!answer.status.isSuccess()) {
+                        answer.bodyAsChannel().cancel()
+                        throw InnerTubeHttpException("browse", answer.status)
+                    }
+                    answer
+                } catch (error: InnerTubeHttpException) {
+                    // The account menu can still answer when the feed is refused, so the feed reports it by itself.
+                    if (isExpiredYouTubeSessionResponse(error.status.value, setLogin && innerTube.hasSapCookieAuth(session))) {
+                        onSessionRefused(session)
+                    }
+                    throw error
+                }
             val response =
                 httpResponse.browseResponseWithVotes(
                     innerTube,

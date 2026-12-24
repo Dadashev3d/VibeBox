@@ -1,6 +1,8 @@
 package com.metrolist.shared.utils
 
+import kotlinx.coroutines.delay
 import java.io.File
+import java.io.IOException
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -38,10 +40,23 @@ actual suspend fun clearWebCookies() {
                 listOf(File(appDirectory, "WebView")) to appDirectory
             }
         }
-    profileDirectories.forEach { deleteWebViewProfileDirectory(it, allowedRoot) }
+    profileDirectories.forEach { directory ->
+        // A browser that was just stopped holds its files a little longer.
+        for (attempt in 1..DELETE_ATTEMPTS) {
+            try {
+                deleteWebViewProfileDirectory(directory, allowedRoot)
+                break
+            } catch (error: IOException) {
+                if (attempt == DELETE_ATTEMPTS) throw error
+                delay(300)
+            }
+        }
+    }
 }
 
-internal fun deleteWebViewProfileDirectory(
+private const val DELETE_ATTEMPTS = 10
+
+fun deleteWebViewProfileDirectory(
     profileDirectory: File,
     allowedRoot: File,
 ) {

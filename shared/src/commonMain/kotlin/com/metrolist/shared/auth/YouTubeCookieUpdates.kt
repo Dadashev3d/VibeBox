@@ -95,6 +95,21 @@ internal object YouTubeCookieUpdates {
         }
     }
 
+    /** Takes a whole newer copy of the sign-in that [stored] belongs to. Returns whether there is something new to try. */
+    fun offer(
+        stored: String,
+        fresh: String,
+    ): Boolean =
+        lock.withLock {
+            if (Settings.shared.innerTubeCookie != stored || !hasSupportedYouTubeAuthCookie(fresh)) return@withLock false
+            val known = parseCookieString(stored)
+            val updated = parseCookieString(fresh).filter { (name, value) -> known[name] != value }
+            if (updated.isEmpty()) return@withLock false
+            Settings.shared.youTubeCookieUpdates = "${owner(stored)} ${"".withCookies(updated)}"
+            YtLogger.w("YouTubeAuth", "Sign-in cookies read from the browser count=${updated.size}")
+            isPending()
+        }
+
     // A restored backup can replace the stored cookies, so the renewals name the ones they belong to.
     private fun owner(cookie: String) = DeviceCrypto.sha256(cookie.encodeToByteArray()).toBase64()
 

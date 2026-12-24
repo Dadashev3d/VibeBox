@@ -10,6 +10,7 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeCookieUpdates
 import com.metrolist.shared.auth.YouTubeSessionRecheck
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.auth.YouTubeSignInRenewal
 import com.metrolist.shared.auth.replaceSessionWithStoredDelegation
 import com.metrolist.shared.auth.requestDelegatedSessionResolution
 import com.metrolist.shared.db.MusicDatabase
@@ -84,6 +85,7 @@ object GlobalYouTube {
             checkLive = repository::checkSignIn,
             checkStored = { AuthManager().checkStoredSession() },
             hasRenewedCookies = YouTubeCookieUpdates::isPending,
+            renewSignIn = YouTubeSignInRenewal::renew,
             restoreStored = { AuthManager().restorePersistedSession() },
             onSignedOut = {
                 repository.lastAccountInfo = null

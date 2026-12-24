@@ -47,6 +47,12 @@ object AuthState {
             }
         }
         scope.launch {
+            // The home page refused together with the session opens without an account.
+            YouTubeSessionState.showExpiredSessionNotice.collect { signedOut ->
+                if (signedOut && HomeState.homeError != null) HomeState.fetchHomeData()
+            }
+        }
+        scope.launch {
             // The library reloads itself.
             YouTubeSessionState.sessionConfirmed.collect {
                 if (!isSignedIn) return@collect
