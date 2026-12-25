@@ -115,14 +115,16 @@ internal object WindowsTaskbarPlacement {
         api.SetWindowPos(handle, topmost, 0, 0, 0, 0, KEEP_IN_PLACE or WinUser.SWP_FRAMECHANGED)
     }
 
+    /** Returns false when the window already stands there. */
     fun move(
         handle: HWND,
         area: Rectangle,
-    ) {
+    ): Boolean {
         // Java may cut a pixel off the size of a see-through window, pulling it back would never end.
         val now = bounds(handle)
-        if (now != null && now.location == area.location && abs(now.width - area.width) <= 1 && abs(now.height - area.height) <= 1) return
+        if (now != null && now.location == area.location && abs(now.width - area.width) <= 1 && abs(now.height - area.height) <= 1) return false
         user32?.SetWindowPos(handle, topmost, area.x, area.y, area.width, area.height, WinUser.SWP_NOACTIVATE)
+        return true
     }
 
     /** Leaves only [part] of the window, counted from its corner: the rest is neither drawn nor clicked. Null brings all of it back. */
@@ -151,6 +153,8 @@ internal object WindowsTaskbarPlacement {
 
     /** Explorer takes the windows of its taskbar along when it closes or starts anew. */
     fun exists(handle: HWND): Boolean = user32?.IsWindow(handle) != false
+
+    fun isVisible(handle: HWND): Boolean = user32?.IsWindowVisible(handle) == true
 
     /** A click on the taskbar lifts it over every other window, so the player has to come back on top. */
     fun keepAbove(

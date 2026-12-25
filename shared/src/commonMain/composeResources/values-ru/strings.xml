@@ -309,7 +309,7 @@
     <string name="settings_open_supported_links_title">Открывать поддерживаемые ссылки</string>
     <string name="settings_updates_title">Обновления</string>
     <string name="settings_updates_available_description">Доступно новое обновление VibeBox</string>
-    <string name="settings_about_title">О приложении</string>
+    <string name="settings_about_title">О программе</string>
     <string name="settings_search_placeholder">Поиск настроек</string>
     <string name="settings_search_no_results">Настройки не найдены</string>
     <string name="settings_search_no_results_desc">Нет совпадений для %1$s</string>
@@ -2047,7 +2047,7 @@
     <string name="lastfm_service_error">Вход в Last.fm недоступен. Повторите попытку позже.</string>
     <string name="settings_appearance_overview">Тема, шрифты и оформление плеера</string>
     <string name="settings_android_auto_overview">Плейлисты в автомобиле и список для быстрого добавления</string>
-    <string name="settings_about_overview">Создатель, версия и лицензия</string>
+    <string name="settings_about_overview">Что это, как работает, кто разработчик</string>
     <string name="settings_supported_links_overview">Выберите, какие ссылки YouTube открывать в VibeBox</string>
     <string name="settings_equalizer_overview">Звуковые пресеты, полосы частот и профили</string>
     <string name="settings_fonts_overview">Выбор и импорт шрифтов</string>

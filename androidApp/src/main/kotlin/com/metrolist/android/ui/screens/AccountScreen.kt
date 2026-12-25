@@ -64,6 +64,7 @@ import com.metrolist.shared.generated.resources.muzyka_quality_high
 import com.metrolist.shared.generated.resources.muzyka_quality_high_note
 import com.metrolist.shared.generated.resources.muzyka_quality_low
 import com.metrolist.shared.generated.resources.muzyka_quality_low_note
+import com.metrolist.shared.generated.resources.settings_about_title
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -88,6 +89,7 @@ fun AccountScreen(
     onNavigateToHistory: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onCheckForUpdates: () -> Unit,
+    onNavigateToAbout: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -175,6 +177,7 @@ fun AccountScreen(
             onCheckForUpdates,
             note = stringResource(Res.string.muzyka_installed_version, AppUpdateManager.currentVersion),
         )
+        LinkRow(stringResource(Res.string.settings_about_title), onNavigateToAbout)
     }
 }
 

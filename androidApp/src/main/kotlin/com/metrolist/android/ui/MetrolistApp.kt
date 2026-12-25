@@ -2932,6 +2932,7 @@ fun getEntryProvider(
                     scope.launch { AppUpdateManager.check(context) }
                     navigator.navigate(Screen.UpdateDetails)
                 },
+                onNavigateToAbout = { navigator.navigate(Screen.About) },
             )
         }
 

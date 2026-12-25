@@ -83,6 +83,7 @@ import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.muzyka_check_updates
 import com.metrolist.shared.generated.resources.muzyka_installed_version
 import com.metrolist.shared.generated.resources.settings
+import com.metrolist.shared.generated.resources.settings_about_title
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.ui.components.AlertDialog
@@ -115,6 +116,7 @@ fun AccountMenu(
     onLogout: (onSuccess: () -> Unit) -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
     onCheckForUpdates: (() -> Unit)? = null,
+    onNavigateToAbout: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -193,6 +195,7 @@ fun AccountMenu(
                 onNavigateToSettings = onNavigateToSettings,
                 onNavigateToHistory = onNavigateToHistory,
                 onCheckForUpdates = onCheckForUpdates,
+                onNavigateToAbout = onNavigateToAbout,
                 onLogout = { onLogout(animateDismiss) },
                 isLoggingOut = isLoggingOut,
                 showStatistics = showStatistics,
@@ -233,6 +236,7 @@ internal fun AccountMenuContent(
     onLogout: () -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
     onCheckForUpdates: (() -> Unit)? = null,
+    onNavigateToAbout: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -359,7 +363,7 @@ internal fun AccountMenuContent(
                 iconTint = colorScheme.primary,
                 trailingContent = null,
                 first = !showIntegrations,
-                last = onCheckForUpdates == null,
+                last = onCheckForUpdates == null && onNavigateToAbout == null,
                 onClick = {
                     onDismiss(onNavigateToSettings)
                 },
@@ -374,9 +378,24 @@ internal fun AccountMenuContent(
                     iconTint = colorScheme.primary,
                     trailingContent = null,
                     first = false,
-                    last = true,
+                    last = onNavigateToAbout == null,
                     onClick = {
                         onDismiss(onCheckForUpdates)
+                    },
+                    focusModifier = focusModifier,
+                )
+            }
+            if (onNavigateToAbout != null) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_about_title),
+                    icon = MetrolistIcons.Outlined.Info,
+                    iconSize = 28.dp,
+                    iconTint = colorScheme.primary,
+                    trailingContent = null,
+                    first = false,
+                    last = true,
+                    onClick = {
+                        onDismiss(onNavigateToAbout)
                     },
                     focusModifier = focusModifier,
                 )

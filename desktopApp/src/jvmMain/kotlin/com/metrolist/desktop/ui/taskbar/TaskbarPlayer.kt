@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -100,6 +101,7 @@ import java.awt.Point
 import java.awt.Rectangle
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import com.metrolist.desktop.generated.resources.Res as VibeBoxRes
@@ -141,7 +143,7 @@ private fun TaskbarPlayerWindow(onLost: () -> Unit) {
         MetrolistTheme {
             LaunchedEffect(window) {
                 placement.attach(window)
-                while (placement.refresh()) delay(if (placement.dock == PlayerDock.TASKBAR) DOCK_CHECK else FREE_CHECK)
+                while (placement.refresh()) delay(placement.nextCheck)
                 onLost()
             }
             LaunchedEffect(placement.dock.isEdge) { if (placement.dock.isEdge) placement.watchEdge() }
@@ -149,6 +151,7 @@ private fun TaskbarPlayerWindow(onLost: () -> Unit) {
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .drawWithContent { if (placement.settled) drawContent() }
                         .pointerInput(placement) { watchPointer(placement) }
                         .pointerInput(placement) { dragPlayer(placement) },
                 ) {
@@ -187,6 +190,10 @@ private val BUTTON_CHECK = 2.seconds
 private val DOCK_CHECK = 120.milliseconds
 private val FREE_CHECK = 500.milliseconds
 private val POINTER_CHECK = 40.milliseconds
+private val SETTLE_CHECK = 15.milliseconds
+
+/** The player is drawn after this time even if Windows does not let it stand exactly where it should. */
+private const val SETTLE_LIMIT = 600L
 
 @Composable
 private fun PlayerSurface(
@@ -306,6 +313,22 @@ internal class TaskbarPlayerPlacement {
     var covered by mutableStateOf(false)
         private set
 
+    /**
+     * The window is on the screen and in its place. Java shows a window where it was created, in the corner of the screen, no matter
+     * where Windows has put it before, so nothing is drawn until it is back in its place.
+     */
+    var settled by mutableStateOf(false)
+        private set
+    private var shownAt: Long? = null
+
+    val nextCheck: Duration
+        get() =
+            when {
+                ready && !covered && !settled -> SETTLE_CHECK
+                onTaskbar -> DOCK_CHECK
+                else -> FREE_CHECK
+            }
+
     private var handle: HWND? = null
     private var grip: Offset? = null
     private var peek by mutableStateOf(EdgePeek.arrived(now()))
@@ -339,29 +362,47 @@ internal class TaskbarPlayerPlacement {
         val handle = handle ?: return true
         if (!WindowsTaskbarPlacement.exists(handle)) return false
         if (grip != null) return true
-        place()
+        val moved = place()
         val taskbar = WindowsTaskbarPlacement.taskbar()
         val screen = if (onTaskbar) taskbar?.screen else WindowsTaskbarPlacement.screenOf(handle)
         covered = (onTaskbar && taskbar?.isOnScreen != true) || (screen != null && WindowsTaskbarPlacement.isScreenTaken(screen))
         WindowsTaskbarPlacement.belongTo(handle, taskbar?.handle?.takeIf { onTaskbar })
         if (onTaskbar && !covered && taskbar != null) WindowsTaskbarPlacement.keepAbove(handle, taskbar.handle)
+        settle(handle, moved)
         return true
     }
 
-    private fun place() {
-        val handle = handle ?: return
+    private fun settle(
+        handle: HWND,
+        moved: Boolean,
+    ) {
+        val shown = shownAt
+        if (covered || !WindowsTaskbarPlacement.isVisible(handle)) {
+            settled = false
+            shownAt = null
+        } else if (shown == null) {
+            shownAt = now()
+        } else if (!settled && (!moved || now() - shown > SETTLE_LIMIT)) {
+            peek = EdgePeek.arrived(now())
+            settled = true
+        }
+    }
+
+    /** Returns true when the window had to be moved. */
+    private fun place(): Boolean {
+        val handle = handle ?: return false
         val taskbar = WindowsTaskbarPlacement.taskbar()
         val area =
             if (onTaskbar && taskbar?.isHorizontal != false) {
                 // No taskbar at all: Explorer is starting again, the player waits for it hidden.
-                if (taskbar == null) return
+                if (taskbar == null) return false
                 TaskbarPlayerLayout.docked(taskbar, Settings.shared.taskbarPlayerOffset.takeIf { it >= 0 })
             } else {
                 val scale = WindowsTaskbarPlacement.scaleOf(handle)
                 val saved = Settings.shared.taskbarPlayerPlace.split(',').mapNotNull(String::toIntOrNull)
                 val workArea =
                     WindowsTaskbarPlacement.workAreaAt(
-                        if (saved.size == 2) Rectangle(saved[0], saved[1], 1, 1) else WindowsTaskbarPlacement.bounds(handle) ?: return,
+                        if (saved.size == 2) Rectangle(saved[0], saved[1], 1, 1) else WindowsTaskbarPlacement.bounds(handle) ?: return false,
                     )
                 // Without a saved place the player waits in the lower right corner of the desktop.
                 val left = saved.getOrNull(0) ?: Int.MAX_VALUE / 2
@@ -373,8 +414,9 @@ internal class TaskbarPlayerPlacement {
                     TaskbarPlayerLayout.edgeWindow(dock, TaskbarPlayerLayout.atEdge(dock, left, top, scale, workArea), scale)
                 }
             }
-        WindowsTaskbarPlacement.move(handle, area)
+        val moved = WindowsTaskbarPlacement.move(handle, area)
         updateClip()
+        return moved
     }
 
     /** Brings the player out and hides it again for as long as it stands at an edge. */

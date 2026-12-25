@@ -12,7 +12,12 @@ import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.muzyka_about_widget
+import com.metrolist.shared.generated.resources.muzyka_about_widget_title
 import com.metrolist.shared.generated.resources.vibebox_logo
+import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.screens.AboutFeature
 import com.metrolist.shared.ui.screens.AboutScreen
 import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
 import org.jetbrains.compose.resources.painterResource
@@ -32,6 +37,12 @@ fun AndroidAboutScreen(
         isDebug = BuildConfig.DEBUG,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
         bottomInset = miniPlayerInset,
+        deviceFeature =
+            AboutFeature(
+                MetrolistIcons.Filled.PictureInPicture,
+                Res.string.muzyka_about_widget_title,
+                Res.string.muzyka_about_widget,
+            ).takeUnless { LocalIsTv.current },
         onNavigateBack = onNavigateBack.takeUnless { LocalSettingsPageHasTopBar.current },
         onDevtoolsUnlocked = onDevtoolsUnlocked,
     )

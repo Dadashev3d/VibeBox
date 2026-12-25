@@ -924,7 +924,7 @@
     <!-- Translators: Supporting text beneath the available option in the settings. -->
     <string name="settings_updates_available_description">A new VibeBox update is available</string>
     <!-- Translators: Heading for about in the settings. -->
-    <string name="settings_about_title">About</string>
+    <string name="settings_about_title">About VibeBox</string>
     <!-- Translators: Heading for devtools in the settings and app-wide dialogs. -->
     <string name="devtools_title" translatable="false">Devtools</string>
     <!-- Translators: Label for devtools enabled in the About screen. -->
@@ -5776,7 +5776,7 @@
     <!-- Settings page contents and explanations for controls. -->
     <string name="settings_appearance_overview">Theme, fonts and player appearance</string>
     <string name="settings_android_auto_overview">Driving playlists and quick-add destination</string>
-    <string name="settings_about_overview">Creator, version and license</string>
+    <string name="settings_about_overview">What it is, how it works, who made it</string>
     <string name="settings_supported_links_overview">Choose which YouTube links open in VibeBox</string>
     <string name="settings_equalizer_overview">Sound presets, frequency bands and profiles</string>
     <string name="settings_fonts_overview">Font selection and font imports</string>

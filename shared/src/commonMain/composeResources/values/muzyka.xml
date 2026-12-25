@@ -77,8 +77,25 @@
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
+    <string name="muzyka_about_what_title">What VibeBox is</string>
+    <string name="muzyka_about_what">VibeBox is a free music player for computers, phones and TVs. It plays music from YouTube without ads.</string>
+    <string name="muzyka_about_how_title">How it works</string>
+    <string name="muzyka_about_find_title">Find music</string>
+    <string name="muzyka_about_find">Search for a song or an artist and press the song. Music comes straight from YouTube, so an internet connection is needed.</string>
+    <string name="muzyka_about_sign_in_title">Sign in with Google</string>
+    <string name="muzyka_about_sign_in">Your playlists, likes and mixes will appear. You can also listen without signing in.</string>
+    <string name="muzyka_about_download_title">Download what you love</string>
+    <string name="muzyka_about_download">Downloaded songs play without internet. You will find them under Offline.</string>
+    <string name="muzyka_about_small_player_title">Minimize the window</string>
+    <string name="muzyka_about_small_player">The current song stays in a small player. Drag it to the taskbar, to an edge of the screen or to the desktop.</string>
+    <string name="muzyka_about_widget_title">Add a widget</string>
+    <string name="muzyka_about_widget">Control the music from the home screen of your phone without opening the app.</string>
+    <string name="muzyka_about_update_title">Stay up to date</string>
+    <string name="muzyka_about_update">VibeBox finds new versions itself and offers to install them.</string>
+    <string name="muzyka_about_developer">Developer</string>
+    <string name="muzyka_about_independent">VibeBox is not affiliated with Google or YouTube.</string>
     <string name="muzyka_about_creator_name">Ruslan</string>
-    <string name="muzyka_about_creator_role">Creator of VibeBox</string>
+    <string name="muzyka_about_creator_role">Developer of VibeBox</string>
     <string name="muzyka_about_based_on">GPL-3.0 license</string>
     <string name="muzyka_main_server">Main server</string>
     <string name="muzyka_widgets">Widgets</string>

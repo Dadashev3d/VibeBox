@@ -119,6 +119,13 @@ fun AccountMenu(onDismiss: () -> Unit) {
             UiState.showSwitchChannel = false
             PlayerState.exitExpanded()
         },
+        onNavigateToAbout = {
+            UiState.selectedSettingsPage = SettingsPageId.ABOUT
+            UiState.showSettings = true
+            UiState.showSignIn = false
+            UiState.showSwitchChannel = false
+            PlayerState.exitExpanded()
+        },
         onLogout = performLogout,
         isLoggingOut = isLoggingOut,
         menuMaxWidth = 432.dp,

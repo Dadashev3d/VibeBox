@@ -149,6 +149,8 @@ fun rememberMetrolistSettingsRegistry(
 
                     SettingsPageId.ABOUT -> {
                         listOf(
+                            Res.string.muzyka_about_what_title,
+                            Res.string.muzyka_about_how_title,
                             Res.string.muzyka_about_creator_role,
                             Res.string.muzyka_about_creator_name,
                             Res.string.brand_github,

@@ -16,7 +16,7 @@ On Windows, run `VibeBox-Setup.exe`; no administrator rights are needed. `VibeBo
 
 VibeBox is a modified version of [Metrolist](https://github.com/MetrolistGroup/Metrolist) 14.2.0 by MetrolistGroup and contributors, commit `837bf3e981fe672fa0f6a0a839017936b5235d6e`. VibeBox is not made, endorsed or supported by MetrolistGroup: please do not report VibeBox problems to them.
 
-Changes made to the original, 19 to 24 December 2026:
+Changes made to the original, 19 to 25 December 2026:
 
 - new name, icon, application ID, fonts and colours;
 - redesigned sign-in, home, player, mini player, search, library, playlist, album, account and offline screens;
@@ -30,12 +30,13 @@ Changes made to the original, 19 to 24 December 2026:
 - phone: holding the next or previous button winds the song;
 - shared links lead to a page where one chooses VibeBox or YouTube (`packaging/page`), both apps open `vibebox://` links;
 - played songs and pictures are no longer kept on the device, only manual downloads and their covers are; caches of earlier versions are deleted at start;
-- Windows: the small player also docks to the left, right and top edge, double click opens the program;
+- Windows: the small player also docks to the left, right and top edge, double click opens the program, minimising the window shows it in place at once;
 - each Android widget has its own colour and transparency;
 - Android TV: own banner, layout fixes, TV boxes without the TV flag are recognised;
 - installer for Windows (`packaging/windows`);
 - updates come from this repository; nightly, root and Shizuku update options removed;
-- about page rewritten, the original name and logo are no longer shown in the app screens, alternate launcher icons are not offered.
+- about page rewritten and extended (what the program is, how it works, who develops it), opened from the profile menu and the settings;
+- the original name and logo are no longer shown in the app screens, alternate launcher icons are not offered.
 
 Not affiliated with Google or YouTube. Using an unofficial client may violate the YouTube Terms of Service; you use it at your own risk.
 
