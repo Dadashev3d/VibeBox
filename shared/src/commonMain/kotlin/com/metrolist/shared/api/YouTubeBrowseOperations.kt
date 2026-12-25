@@ -17,6 +17,7 @@ import com.metrolist.shared.api.YouTubeResponseParser.runText
 import com.metrolist.shared.api.YouTubeResponseParser.secondarySectionList
 import com.metrolist.shared.api.YouTubeResponseParser.sectionListRenderer
 import com.metrolist.shared.api.YouTubeResponseParser.shelfNavigationEndpoint
+import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.BrowsePageData
@@ -54,6 +55,9 @@ internal class YouTubeBrowseOperations(
         const val SHELF_CONCURRENCY = 3
     }
 
+    private fun withoutAccount() =
+        YouTubeBrowseOperations(innerTube.createIsolatedSession(includeAccount = false), onAuthenticationRejected, onSessionRefused)
+
     suspend fun getHomePageData(
         params: String? = null,
         browseId: String = "FEmusic_home",
@@ -80,6 +84,8 @@ internal class YouTubeBrowseOperations(
                     // The account menu can still answer when the feed is refused, so the feed reports it by itself.
                     if (isExpiredYouTubeSessionResponse(error.status.value, setLogin && innerTube.hasSapCookieAuth(session))) {
                         onSessionRefused(session)
+                        // Asked with the account first every time, so the page of the account returns by itself.
+                        if (YouTubeSessionState.isFeedRefused.value) return@withContext withoutAccount().getHomePageData(params, browseId, false)
                     }
                     throw error
                 }

@@ -1,5 +1,6 @@
 package com.metrolist.desktop.auth
 
+import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.auth.YouTubeSignInRenewal
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
@@ -63,6 +64,8 @@ internal class WindowsSignInProfile(
             root.listFiles().orEmpty().filter { it != kept && it !in signingIn }.forEach(::erase)
         }
 
+    fun hasBrowser(storedCookie: String): Boolean = synchronized(this) { find(storedCookie) } != null
+
     suspend fun renew(storedCookie: String): String? {
         if (!renewing.tryLock()) return null
         try {
@@ -117,7 +120,8 @@ internal class WindowsSignInProfile(
     companion object {
         private const val TAG = "WindowsSignInProfile"
         private const val OWNERS = "owner"
-        private val PAUSE_AFTER_FAILURE = 10.minutes
+        // Shorter than the first late recheck, which would otherwise find the browser paused.
+        private val PAUSE_AFTER_FAILURE = 4.minutes
 
         // A copy taken from a browser that Google bound to this computer can be refused again within minutes.
         private val PAUSE_AFTER_SUCCESS = 2.minutes
@@ -130,7 +134,10 @@ internal class WindowsSignInProfile(
             // Unreadable credentials look like a missing sign-in, and its browser must survive that.
             if (Settings.shared.credentialsPending) return
             val stored = Settings.shared.innerTubeCookie
-            scope.launch(Dispatchers.IO) { instance.removeOthers(stored) }
+            scope.launch(Dispatchers.IO) {
+                instance.removeOthers(stored)
+                YtLogger.w(TAG, "Start version=${BuildConfig.APP_VERSION} signedIn=${stored.isNotBlank()} hasBrowser=${instance.hasBrowser(stored)}")
+            }
         }
     }
 }

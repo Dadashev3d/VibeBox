@@ -86,6 +86,7 @@ object GlobalYouTube {
             checkStored = { AuthManager().checkStoredSession() },
             hasRenewedCookies = YouTubeCookieUpdates::isPending,
             renewSignIn = YouTubeSignInRenewal::renew,
+            offerPrevious = YouTubeCookieUpdates::offerPrevious,
             restoreStored = { AuthManager().restorePersistedSession() },
             onSignedOut = {
                 repository.lastAccountInfo = null

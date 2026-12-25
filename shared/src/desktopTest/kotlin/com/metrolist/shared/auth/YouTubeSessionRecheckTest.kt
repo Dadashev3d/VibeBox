@@ -19,12 +19,15 @@ import io.ktor.http.headers
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -40,6 +43,8 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val STORED = "SID=sid; __Secure-3PSIDTS=old; SIDCC=cc; SAPISID=secret"
 private const val ACCOUNT = """{"activeAccountHeaderRenderer":{"accountName":{"runs":[{"text":"Account"}]}}}"""
+private const val GOOGLE_REFUSAL =
+    """{"error":{"code":403,"message":"mail@example.com","status":"PERMISSION_DENIED","details":[{"reason":"SESSION_COOKIE_EXPIRED"}]}}"""
 private const val LOGGED_OUT = """{"responseContext":{"mainAppWebResponseContext":{"loggedOut":true}}}"""
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -87,6 +92,7 @@ class YouTubeSessionRecheckTest {
     }
 
     private var refreshes = 0
+    private var onRefresh: () -> Unit = {}
 
     private fun TestScope.recheck(
         live: Checks,
@@ -100,8 +106,12 @@ class YouTubeSessionRecheckTest {
         hasRenewedCookies = YouTubeCookieUpdates::isPending,
         restoreStored = { AuthManager().restorePersistedSession() },
         onSignedOut = YouTubeSessionState::notifyExpiredSession,
-        refresh = { refreshes++ },
+        refresh = {
+            refreshes++
+            onRefresh()
+        },
         renewSignIn = renewSignIn,
+        offerPrevious = YouTubeCookieUpdates::offerPrevious,
         timeSource = testScheduler.timeSource,
     )
 
@@ -157,7 +167,7 @@ class YouTubeSessionRecheckTest {
             assertEquals(STORED, Settings.shared.innerTubeCookie)
             assertEquals("account", Settings.shared.dataSyncId)
             pass(5.hours)
-            assertEquals(listOf(5L, 15L, 60L).map { it * 60 + 43 }, stored.times)
+            assertEquals(listOf(5L, 15L, 60L, 120L, 180L, 240L, 300L).map { it * 60 + 43 }, stored.times)
             assertNull(innerTube.cookie)
             assertEquals(0, refreshes)
         }
@@ -270,7 +280,7 @@ class YouTubeSessionRecheckTest {
             assertFalse(noticeShown)
             assertEquals(STORED.replace("old", "new"), innerTube.cookie)
             assertEquals(innerTube.cookie, Settings.shared.innerTubeCookie)
-            assertEquals("", Settings.shared.youTubeCookieUpdates)
+            assertFalse(YouTubeCookieUpdates.isPending())
             assertEquals(1, refreshes)
         }
 
@@ -317,6 +327,55 @@ class YouTubeSessionRecheckTest {
             assertFalse(noticeShown)
             assertEquals(STORED.replace("old", "new2"), innerTube.cookie)
             assertEquals(1, refreshes)
+        }
+
+    @Test
+    fun acceptedAccountWithARefusedHomePageOpensItWithoutTheAccount() =
+        runTest {
+            val recheck = recheck(Checks(SignInCheck.ACCEPTED))
+            // The home page is refused again while everything is loaded anew, which must not get lost.
+            onRefresh = { recheck.suspect(innerTube.sessionSnapshot()) }
+            var reloads = 0
+            backgroundScope.launch { YouTubeSessionState.sessionConfirmed.collect { reloads++ } }
+            runCurrent()
+            recheck.suspect(innerTube.sessionSnapshot())
+            pass(4.seconds)
+            assertFalse(YouTubeSessionState.isFeedRefused.value)
+            pass(4.seconds)
+            assertTrue(YouTubeSessionState.isFeedRefused.value)
+            recheck.suspect(innerTube.sessionSnapshot())
+            pass(5.minutes)
+            assertEquals(1, reloads)
+            assertEquals(1, refreshes)
+            assertFalse(noticeShown)
+            assertFalse(rechecking)
+            recheck.cancel()
+            assertFalse(YouTubeSessionState.isFeedRefused.value)
+        }
+
+    @Test
+    fun refusedHomePageOfAnAcceptedAccountIsAskedWithoutIt() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val signedIn = "SAPISID" in request.headers[HttpHeaders.Cookie].orEmpty()
+                        respond(
+                            "{}",
+                            if (signedIn) HttpStatusCode.Unauthorized else HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            val tube = InnerTube(client, retryDelay = {}).apply { replaceSession(STORED, "visitor", "account", "0", true) }
+            val rejected = mutableListOf<InnerTube.SessionSnapshot>()
+            val repository = YouTubeRepository(tube, onSessionRejected = { rejected += it })
+            assertTrue(runCatching { repository.getHomePageData() }.isFailure)
+            YouTubeSessionState.setFeedRefused(true)
+            assertEquals(emptyList(), repository.getHomePageData().sections)
+            assertEquals(2, rejected.size)
+            tube.close()
+            client.close()
         }
 
     @Test
@@ -443,8 +502,35 @@ class YouTubeSessionRecheckTest {
         AuthManager().restorePersistedSession()
         assertEquals("SID=sid; __Secure-3PSIDTS=new; SIDCC=cc; SAPISID=secret; LOGIN_INFO=AFm:QUQ==", innerTube.cookie)
         assertEquals(innerTube.cookie, Settings.shared.innerTubeCookie)
-        assertEquals("", Settings.shared.youTubeCookieUpdates)
+        assertFalse(YouTubeCookieUpdates.isPending())
+
+        // The new values were never tried, so the replaced ones can come back.
+        assertTrue(YouTubeCookieUpdates.offerPrevious())
+        assertFalse(YouTubeCookieUpdates.offerPrevious())
+        assertTrue("__Secure-3PSIDTS=old" in YouTubeCookieUpdates.renewedCookie())
+        innerTube.replaceSession(null, null, null, "0", false)
+        AuthManager().restorePersistedSession()
+        assertTrue("__Secure-3PSIDTS=old" in innerTube.cookie.orEmpty())
     }
+
+    @Test
+    fun cookiesReplacedAtTheStartAreTriedBeforeTheBrowserAndWithoutAsking() =
+        runTest {
+            accept("__Secure-3PSIDTS=bad; Domain=.youtube.com; Path=/")
+            innerTube.replaceSession(null, null, null, "0", false)
+            AuthManager().restorePersistedSession()
+            var reads = 0
+            val recheck =
+                recheck(Checks(SignInCheck.REJECTED), Checks(SignInCheck.ACCEPTED)) {
+                    reads++
+                    false
+                }
+            recheck.suspect(innerTube.sessionSnapshot())
+            pass(5.seconds)
+            assertEquals(STORED, innerTube.cookie)
+            assertEquals(0, reads)
+            assertFalse(noticeShown)
+        }
 
     @Test
     fun unrelatedAndRemovedCookiesAreIgnored() {
@@ -532,6 +618,10 @@ class YouTubeSessionRecheckTest {
             assertEquals(SignInCheck.REJECTED, repository.checkSignIn())
             answer = HttpStatusCode.Forbidden to ""
             assertNull(repository.getAccountInfo())
+            assertEquals(SignInCheck.UNKNOWN, repository.checkSignIn())
+            answer = HttpStatusCode.Forbidden to GOOGLE_REFUSAL
+            assertEquals(SignInCheck.REJECTED, repository.checkSignIn())
+            answer = HttpStatusCode.Unauthorized to "{}"
             assertEquals(SignInCheck.REJECTED, repository.checkSignIn())
             assertEquals(listOf(session, session), rejected)
             answer = HttpStatusCode.ServiceUnavailable to ""
@@ -545,4 +635,45 @@ class YouTubeSessionRecheckTest {
             tube.close()
             client.close()
         }
+
+    @Test
+    fun signInThatWorksElsewhereIsKeptWhenTheAccountMenuIsRefused() =
+        runBlocking {
+            var menu = HttpStatusCode.Forbidden
+            var history = """{"responseContext":{"mainAppWebResponseContext":{"loggedOut":false}}}"""
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val isMenu = "account_menu" in request.url.encodedPath
+                        respond(
+                            if (isMenu) "<html>blocked</html>" else history,
+                            if (isMenu) menu else HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, if (isMenu) "text/html" else "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            val tube = InnerTube(client, retryDelay = {}).apply { replaceSession(STORED, "visitor", "account", "0", true) }
+            val repository = YouTubeRepository(tube)
+            assertEquals(SignInCheck.ACCEPTED, repository.checkSignIn())
+            menu = HttpStatusCode.Unauthorized
+            assertEquals(SignInCheck.ACCEPTED, repository.checkSignIn())
+            history = "{}"
+            assertEquals(SignInCheck.REJECTED, repository.checkSignIn())
+            menu = HttpStatusCode.Forbidden
+            assertEquals(SignInCheck.UNKNOWN, repository.checkSignIn())
+            history = LOGGED_OUT
+            assertEquals(SignInCheck.REJECTED, repository.checkSignIn())
+            tube.close()
+            client.close()
+        }
+
+    @Test
+    fun refusalIsDescribedWithoutTheTextOfTheAnswer() {
+        val answer = signInAnswer(403, Json.parseToJsonElement(GOOGLE_REFUSAL).jsonObject)
+        assertEquals("status=403 signedIn=unknown reason=(PERMISSION_DENIED, SESSION_COOKIE_EXPIRED) fromYouTube=true", answer.toString())
+        assertTrue(answer.refusesSignIn)
+        assertFalse(signInAnswer(403, null).refusesSignIn)
+        assertEquals("clock=right", clockNote(5))
+        assertEquals("clock=-7200s", clockNote(-7200))
+    }
 }

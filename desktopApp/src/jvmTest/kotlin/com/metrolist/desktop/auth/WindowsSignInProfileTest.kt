@@ -53,13 +53,13 @@ class WindowsSignInProfileTest {
         }
 
     @Test
-    fun browserThatDidNotHelpIsOpenedOnceInTenMinutes() =
+    fun browserThatDidNotHelpIsNotOpenedAgainAtOnce() =
         runBlocking {
             signIn(MINE)
             answer = ""
             assertNull(profiles.renew(MINE))
             assertNull(profiles.renew(MINE))
-            time += 9.minutes
+            time += 3.minutes
             assertNull(profiles.renew(MINE))
             assertEquals(1, calls.size)
             time += 1.minutes

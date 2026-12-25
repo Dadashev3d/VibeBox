@@ -39,6 +39,7 @@ internal class YouTubeSessionRecheck(
     private val onSignedOut: () -> Unit,
     private val refresh: suspend () -> Unit,
     private val renewSignIn: suspend () -> Boolean = { false },
+    private val offerPrevious: () -> Boolean = { false },
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     // Held while a verdict is applied, so a sign-out or an account switch is never overwritten by it.
@@ -47,11 +48,21 @@ internal class YouTubeSessionRecheck(
     private var checkedLogin: List<String?>? = null
     private var refreshedAt: TimeMark? = null
 
+    // A refusal that comes while everything is loaded anew is a new one, and it must not get lost.
+    private var isRefreshing = false
+    private var refusedWhileRefreshing: InnerTube.SessionSnapshot? = null
+
     fun suspect(rejected: InnerTube.SessionSnapshot) {
         val login = rejected.login()
         lock.withLock {
-            if (innerTube.sessionSnapshot().login() != login || (checkedLogin == login && job?.isActive == true)) return
+            if (innerTube.sessionSnapshot().login() != login) return
+            if (checkedLogin == login && job?.isActive == true) {
+                if (isRefreshing) refusedWhileRefreshing = rejected
+                return
+            }
             job?.cancel()
+            isRefreshing = false
+            refusedWhileRefreshing = null
             checkedLogin = login
             YouTubeSessionState.setRechecking(true)
             job =
@@ -64,7 +75,15 @@ internal class YouTubeSessionRecheck(
                         YtLogger.e(TAG, "Session recheck failed type=${error::class.simpleName}")
                     } finally {
                         val finished = currentCoroutineContext()[Job]
-                        lock.withLock { if (job === finished) YouTubeSessionState.setRechecking(false) }
+                        val again =
+                            lock.withLock {
+                                if (job !== finished) return@withLock null
+                                YouTubeSessionState.setRechecking(false)
+                                job = null
+                                isRefreshing = false
+                                refusedWhileRefreshing.also { refusedWhileRefreshing = null }
+                            }
+                        again?.let(::suspect)
                     }
                 }
         }
@@ -74,7 +93,10 @@ internal class YouTubeSessionRecheck(
         lock.withLock {
             job?.cancel()
             job = null
+            isRefreshing = false
+            refusedWhileRefreshing = null
             YouTubeSessionState.setRechecking(false)
+            YouTubeSessionState.setFeedRefused(false)
         }
 
     private suspend fun recheck(login: List<String?>) {
@@ -99,7 +121,9 @@ internal class YouTubeSessionRecheck(
         }
         YtLogger.w(TAG, "YouTube refused the session every time renewed=$renewed")
         if (!renewed) {
-            if (!isAccepted(RESTORE_PAUSES, ::checkStoredOrRenewed, ::isForgotten)) return
+            if (!isAccepted(RESTORE_PAUSES, ::checkStoredOrRenewed, ::isForgotten)) {
+                while (!isAccepted(listOf(LAST_RESTORE_PAUSE), ::checkStoredOrRenewed, ::isForgotten)) Unit
+            }
             applyVerdict {
                 requireUnchanged(isForgotten())
                 YouTubeSessionState.dismissExpiredSessionNotice()
@@ -117,17 +141,25 @@ internal class YouTubeSessionRecheck(
         if (refusedAgain && replaceWithRenewed(login)) return
         YtLogger.w(TAG, "YouTube still accepts the session")
         YouTubeSessionState.dismissExpiredSessionNotice()
-        if (!refusedAgain) refreshData()
+        if (!refusedAgain) {
+            refreshData()
+        } else if (!YouTubeSessionState.isFeedRefused.value) {
+            applyVerdict { YouTubeSessionState.setFeedRefused(true) }
+            YtLogger.w(TAG, "The home page goes on without the account")
+            YouTubeSessionState.notifySessionConfirmed()
+        }
     }
 
     private suspend fun replaceWithRenewed(login: List<String?>): Boolean {
         val renewed =
             (hasRenewedCookies() && checkStored() == SignInCheck.ACCEPTED) ||
+                (offerPrevious() && checkStored() == SignInCheck.ACCEPTED) ||
                 (renewSignIn() && checkStored() == SignInCheck.ACCEPTED)
         if (!renewed) return false
         applyVerdict {
             forget(login)
             checkedLogin = null
+            YouTubeSessionState.setFeedRefused(false)
             YouTubeSessionState.dismissExpiredSessionNotice()
             // These requests failed with the old cookies, and the refresh repeats them.
             YouTubeSyncState.clear()
@@ -170,7 +202,10 @@ internal class YouTubeSessionRecheck(
     }
 
     private suspend fun refreshData() {
-        applyVerdict { refreshedAt = timeSource.markNow() }
+        applyVerdict {
+            refreshedAt = timeSource.markNow()
+            isRefreshing = true
+        }
         refresh()
     }
 
@@ -205,6 +240,7 @@ internal class YouTubeSessionRecheck(
 
         // 5, 15 and 60 minutes after the session was forgotten.
         val RESTORE_PAUSES = listOf(5.minutes, 10.minutes, 45.minutes)
+        val LAST_RESTORE_PAUSE = 60.minutes
         val MAX_UNKNOWN_PAUSE = 10.minutes
         val REFRESH_INTERVAL = 10.minutes
     }

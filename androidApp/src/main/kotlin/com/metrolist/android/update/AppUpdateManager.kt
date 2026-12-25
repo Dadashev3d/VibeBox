@@ -310,10 +310,7 @@ object AppUpdateManager {
                             check(response.isSuccessful) { "GitHub returned ${response.code}" }
                             json.decodeFromString<List<GitHubRelease>>(checkNotNull(response.body).string())
                         }
-                    val publicReleases =
-                        allReleases
-                            .filter { release -> !release.draft && ReleaseVersion.parse(release.tagName) != null }
-                            .sortedWith { left, right -> compareVersions(right.version, left.version) }
+                    val publicReleases = releasesForThisDevice(allReleases)
                     mutableReleases.value = publicReleases
                     if (!crashRecovery) Settings.shared.cachedUpdateReleasesJson = json.encodeToString(publicReleases)
                     val now = System.currentTimeMillis()
@@ -917,7 +914,8 @@ object AppUpdateManager {
                 if (it.isNightly) {
                     followsNightlyUpdates(Settings.shared.updateChannel, currentVersion) && isNewNightly(it, confirm = true)
                 } else {
-                    it.isPublishedStable && compareVersions(it.version, currentVersion) > 0
+                    // An older version of the app also remembered releases made only for the computer.
+                    it.apk != null && it.isPublishedStable && compareVersions(it.version, currentVersion) > 0
                 }
             }
 
@@ -931,7 +929,7 @@ object AppUpdateManager {
     }
 
     private fun cachedReleases(): List<GitHubRelease> =
-        runCatching { json.decodeFromString<List<GitHubRelease>>(Settings.shared.cachedUpdateReleasesJson) }
+        runCatching { releasesForThisDevice(json.decodeFromString<List<GitHubRelease>>(Settings.shared.cachedUpdateReleasesJson)) }
             .getOrDefault(emptyList())
 
     fun releaseForInstalledVersion(): GitHubRelease? =
@@ -1045,6 +1043,12 @@ object AppUpdateManager {
     }
 
     private fun sha256(value: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(value).joinToString("") { "%02x".format(it) }
+
+    /** Newest first. A release made only for the computer has no apk, so it is neither offered nor listed here. */
+    internal fun releasesForThisDevice(releases: List<GitHubRelease>): List<GitHubRelease> =
+        releases
+            .filter { release -> !release.draft && ReleaseVersion.parse(release.tagName) != null && release.apk != null }
+            .sortedWith { left, right -> compareVersions(right.version, left.version) }
 
     internal fun compareVersions(
         left: String,

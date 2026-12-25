@@ -38,14 +38,19 @@ import com.metrolist.shared.api.YouTubeResponseParser.uploadShelfObjects
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
 import com.metrolist.shared.api.musicvideo.parseAllMusicVideoCounterparts
 import com.metrolist.shared.api.musicvideo.parseMusicVideoCounterpart
+import com.metrolist.shared.auth.SignInAnswer
 import com.metrolist.shared.auth.SignInCheck
+import com.metrolist.shared.auth.SignInLog
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.auth.clockDifferenceSeconds
+import com.metrolist.shared.auth.clockNote
 import com.metrolist.shared.auth.YouTubeSyncState
 import com.metrolist.shared.auth.invalidateYouTubeSession
 import com.metrolist.shared.auth.invalidateYouTubeSessionIfCurrent
 import com.metrolist.shared.auth.isDelegationInstallationOf
 import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
 import com.metrolist.shared.auth.isVisitorPublicationOf
+import com.metrolist.shared.auth.signInAnswer
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.OfflineSongAvailability
 import com.metrolist.shared.db.entities.toSongItem
@@ -441,31 +446,50 @@ class YouTubeRepository(
     }
 
     /** Asks only whether YouTube accepts the session; changes nothing. */
-    internal suspend fun checkSignIn(): SignInCheck =
+    internal suspend fun checkSignIn(): SignInCheck {
+        val menu = askAboutSignIn("account_menu") { innerTube.accountMenu(YouTubeClient.WEB_REMIX) } ?: return SignInCheck.UNKNOWN
+        if (menu.second && !menu.first.refusesSignIn) return SignInCheck.ACCEPTED
+        if (!menu.first.refusesSignIn && menu.first.status != 403) return SignInCheck.UNKNOWN
+        // The account menu alone can be refused while the sign-in works everywhere else.
+        val history =
+            askAboutSignIn("history") { innerTube.browse(YouTubeClient.WEB_REMIX, browseId = "FEmusic_history", setLogin = true) }?.first
+        return when {
+            history == null -> SignInCheck.UNKNOWN
+            history.status in 200..299 && history.signedIn == true -> SignInCheck.ACCEPTED
+            history.refusesSignIn -> SignInCheck.REJECTED
+            // Google itself refused both. Without its word the 403 can come from anything on the way to it.
+            history.status == 403 && (menu.first.refusesSignIn || menu.first.reason != null) -> SignInCheck.REJECTED
+            history.status in 200..299 && menu.first.refusesSignIn -> SignInCheck.REJECTED
+            else -> SignInCheck.UNKNOWN
+        }
+    }
+
+    /** The answer and whether it names an account; null when there was none. */
+    private suspend fun askAboutSignIn(
+        operation: String,
+        request: suspend () -> HttpResponse,
+    ): Pair<SignInAnswer, Boolean>? =
         try {
-            val response = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
-            val status = response.status
-            val check =
-                if (status.isSuccess()) {
-                    val raw = response.bodyAsTextLimited(SMALL_RESPONSE_LIMIT)
-                    when {
-                        repositoryJson.parseToJsonElement(raw).jsonObject.isYouTubeLoggedOut() -> SignInCheck.REJECTED
-                        parseAccountInfoResponse(raw) != null -> SignInCheck.ACCEPTED
-                        else -> SignInCheck.UNKNOWN
-                    }
-                } else {
-                    response.bodyAsChannel().cancel()
-                    if (status.value == 401 || status.value == 403) SignInCheck.REJECTED else SignInCheck.UNKNOWN
-                }
-            YtLogger.w(TAG, "Sign-in check status=${status.value} result=$check")
-            check
+            val response = request()
+            val raw = response.bodyAsTextLimited(if (operation == "history") FEED_RESPONSE_LIMIT else SMALL_RESPONSE_LIMIT)
+            val body = withContext(responseDecodeDispatcher) { runCatching { repositoryJson.parseToJsonElement(raw).jsonObject }.getOrNull() }
+            val answer = signInAnswer(response.status.value, body)
+            val named = response.status.isSuccess() && body != null && parseAccountInfoResponse(raw) != null
+            SignInLog.write("Sign-in check $operation $answer account=$named ${clockNote(response.clockDifferenceSeconds())}")
+            answer to named
         } catch (_: CancellationException) {
             // A session change cancels the request but not this caller.
             currentCoroutineContext().ensureActive()
-            SignInCheck.UNKNOWN
+            null
+        } catch (error: InnerTubeHttpException) {
+            // This request does not hand over the answer of a refusal.
+            signInAnswer(error.status.value, null).let {
+                SignInLog.write("Sign-in check $operation $it")
+                it to false
+            }
         } catch (error: Exception) {
-            YtLogger.w(TAG, "Sign-in check failed type=${error::class.simpleName}")
-            SignInCheck.UNKNOWN
+            SignInLog.write("Sign-in check $operation failed type=${error::class.simpleName}")
+            null
         }
 
     suspend fun getAccountsList(publishExpiredSessionNotice: Boolean = true): List<AccountsListResponse.Account> {
@@ -532,7 +556,7 @@ class YouTubeRepository(
         publishExpiredSessionNotice: Boolean = true,
     ) {
         if (expectedSession != null && onSessionRejected != null) {
-            YtLogger.w(TAG, "YouTube refused the session; checking it again before signing out")
+            SignInLog.write("YouTube refused a request of the account, checking the sign-in")
             onSessionRejected(expectedSession)
             return
         }

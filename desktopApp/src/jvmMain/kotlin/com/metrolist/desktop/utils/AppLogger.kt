@@ -126,6 +126,8 @@ object AppLogger {
             if (tag == "FFmpeg" && (level == "WARN" || level == "ERROR")) flush()
         }
 
+        LogBridge.signInSink = { tag, message -> log(Level.WARNING, tag, message, isFailure = false) }
+
         flushJob =
             scope?.launch(writerDispatcher) {
                 for (request in flushRequests) {
@@ -218,11 +220,12 @@ object AppLogger {
         message: String,
         throwable: Throwable? = null,
         consoleTarget: PrintStream? = null,
+        isFailure: Boolean = true,
     ) {
         if (!isInitialized.get()) return
         if (!detailedLoggingEnabled.get() && level < Level.WARNING) return
 
-        if (level >= Level.WARNING && tag != "STDERR" && tag != "FFmpeg") {
+        if (isFailure && level >= Level.WARNING && tag != "STDERR" && tag != "FFmpeg") {
             PlaybackEventLog.captureApplicationFailure(
                 level = if (level == Level.ERROR) PlaybackEventLevel.ERROR else PlaybackEventLevel.WARN,
                 tag = tag,

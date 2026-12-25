@@ -37,6 +37,15 @@ object YouTubeSessionState {
         _isRechecking.value = value
     }
 
+    private val _isFeedRefused = MutableStateFlow(false)
+
+    /** YouTube accepts the account but refuses its home page, so the page opens without the account. */
+    internal val isFeedRefused: StateFlow<Boolean> = _isFeedRefused.asStateFlow()
+
+    internal fun setFeedRefused(value: Boolean) {
+        _isFeedRefused.value = value
+    }
+
     internal fun notifySessionConfirmed() {
         _sessionConfirmed.tryEmit(Unit)
     }

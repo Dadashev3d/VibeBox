@@ -66,10 +66,31 @@ internal object YouTubeCookieUpdates {
             }
             // The original sign-in still works when the secret store cannot be written now.
             try {
-                Settings.shared.applyStringBatch(mapOf("innerTubeCookie" to renewedCookie(), YouTubeCookieUpdatesKey to ""))
+                val stored = Settings.shared.innerTubeCookie
+                val renewed = renewedCookie()
+                if (renewed == stored) return@withLock
+                // Nobody has asked YouTube about the new values yet, so the replaced ones stay within reach.
+                val known = parseCookieString(renewed)
+                val previous = parseCookieString(stored).filter { (name, value) -> known[name] != value }
+                Settings.shared.applyStringBatch(
+                    mapOf(
+                        "innerTubeCookie" to renewed,
+                        YouTubeCookieUpdatesKey to "$PREVIOUS${owner(renewed)} ${"".withCookies(previous)}",
+                    ),
+                )
+                YtLogger.w("YouTubeAuth", "Renewed cookies are in use count=${previous.size}")
             } catch (error: Exception) {
                 YtLogger.w("YouTubeAuth", "Renewed cookies were not applied type=${error::class.simpleName}")
             }
+        }
+
+    /** Offers the values that the last [applyIfSignedOut] replaced. Returns whether there are any. */
+    fun offerPrevious(): Boolean =
+        lock.withLock {
+            val updates = Settings.shared.youTubeCookieUpdates
+            if (!updates.startsWith(PREVIOUS)) return@withLock false
+            Settings.shared.youTubeCookieUpdates = updates.removePrefix(PREVIOUS)
+            isPending()
         }
 
     fun accept(
@@ -109,6 +130,8 @@ internal object YouTubeCookieUpdates {
             YtLogger.w("YouTubeAuth", "Sign-in cookies read from the browser count=${updated.size}")
             isPending()
         }
+
+    private const val PREVIOUS = "previous:"
 
     // A restored backup can replace the stored cookies, so the renewals name the ones they belong to.
     private fun owner(cookie: String) = DeviceCrypto.sha256(cookie.encodeToByteArray()).toBase64()
