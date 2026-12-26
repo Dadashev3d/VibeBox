@@ -3,6 +3,7 @@
 package com.metrolist.android.ui.screens
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -52,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,13 +62,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AccountDiscoveryAction
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.auth.accountDiscoveryAction
 import com.metrolist.shared.auth.selectionDataSyncId
 import com.metrolist.shared.auth.singleAccountDataSyncId
@@ -88,6 +94,7 @@ import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.generated.resources.token_login
 import com.metrolist.shared.generated.resources.tv_sign_in_warning
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.tvlogin.TvLoginScreen
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.components.AlertDialog
@@ -190,18 +197,69 @@ private fun WebSettings.configureForLogin(userAgent: String) {
     userAgentString = userAgent
 }
 
+private fun Context.restartAppAfterSignIn() {
+    packageManager
+        .getLaunchIntentForPackage(packageName)
+        ?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }?.let(::startActivitySafely)
+}
+
+private fun hasWebSignIn(): Boolean =
+    runCatching { hasSupportedYouTubeAuthCookie(CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty()) }
+        .getOrDefault(false)
+
+/** The TV waits for the phone here, and a screen saver would hide the code. */
+@Composable
+private fun KeepScreenOn() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
 private fun WebView.disposeLoginWebView() {
     stopLoading()
     removeAllViews()
     destroy()
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+/** Signs in on Google's page; a TV first offers to take the sign-in from a phone. */
 @Composable
 fun LoginScreen(
     onNavigateBack: () -> Unit,
     onNavigateToTokenLogin: () -> Unit,
     isSwitchingChannel: Boolean = false,
+) {
+    if (!LocalIsTv.current) {
+        GoogleLoginScreen(onNavigateBack, onNavigateToTokenLogin, isSwitchingChannel)
+        return
+    }
+    // Google's page can switch the channel only when the sign-in on this TV was made there.
+    val startWithRemote = remember { isSwitchingChannel && hasWebSignIn() }
+    var signInWithRemote by rememberSaveable { mutableStateOf(startWithRemote) }
+    if (signInWithRemote) {
+        val leave = if (startWithRemote) onNavigateBack else ({ signInWithRemote = false })
+        BackHandler(onBack = leave)
+        GoogleLoginScreen(leave, onNavigateToTokenLogin, isSwitchingChannel)
+    } else {
+        val context = LocalContext.current
+        KeepScreenOn()
+        TvLoginScreen(
+            onManualSignIn = { signInWithRemote = true },
+            onSignedIn = context::restartAppAfterSignIn,
+            modifier = Modifier.statusBarsPadding().padding(bottom = LocalMiniPlayerBottomInset.current),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun GoogleLoginScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToTokenLogin: () -> Unit,
+    isSwitchingChannel: Boolean,
 ) {
     BlockScreenshots()
 
@@ -293,11 +351,7 @@ fun LoginScreen(
             if (isSwitchingChannel) {
                 onNavigateBack()
             } else {
-                context.packageManager
-                    .getLaunchIntentForPackage(context.packageName)
-                    ?.apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    }?.let(context::startActivitySafely)
+                context.restartAppAfterSignIn()
             }
         } catch (e: CancellationException) {
             throw e

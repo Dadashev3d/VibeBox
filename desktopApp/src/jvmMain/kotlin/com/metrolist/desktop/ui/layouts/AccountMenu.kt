@@ -126,6 +126,7 @@ fun AccountMenu(onDismiss: () -> Unit) {
             UiState.showSwitchChannel = false
             PlayerState.exitExpanded()
         },
+        onSignInOnTv = { UiState.showSignInOnTv = true },
         onLogout = performLogout,
         isLoggingOut = isLoggingOut,
         menuMaxWidth = 432.dp,

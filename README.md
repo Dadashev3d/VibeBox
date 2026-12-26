@@ -6,7 +6,7 @@ A music player for Android and Windows: YouTube music without ads, offline downl
 
 ## Скачать / Download
 
-[Последняя версия / Latest release](https://github.com/Dadashev3d/VibeBox/releases/latest), файл `VibeBox.apk` для телефона и телевизора (Android TV, Google TV, TV Box) или `VibeBox-Setup.exe` для компьютера (Windows 10 и 11, 64 бита). Установленное приложение само находит новые версии на этой странице и сверяет контрольную сумму, на телефоне ещё и подпись.
+[Последняя версия / Latest release](https://github.com/Dadashev3d/VibeBox/releases/latest), файл `VibeBox.apk` для телефона и телевизора (Android TV, Google TV, TV Box). Для компьютера (Windows 10 и 11, 64 бита) последняя версия [14.2.19 / latest for Windows](https://github.com/Dadashev3d/VibeBox/releases/tag/v14.2.19), файл `VibeBox-Setup.exe`. Установленное приложение само находит новые версии на этой странице и сверяет контрольную сумму, на телефоне ещё и подпись.
 
 На компьютере: запустите `VibeBox-Setup.exe`, права администратора не нужны. Файл `VibeBox-Windows.zip` нужен программе, чтобы обновлять себя, ещё его можно распаковать в любую папку и запускать без установки. Программа не подписана, поэтому Windows может спросить, запускать ли её.
 
@@ -16,7 +16,7 @@ On Windows, run `VibeBox-Setup.exe`; no administrator rights are needed. `VibeBo
 
 VibeBox is a modified version of [Metrolist](https://github.com/MetrolistGroup/Metrolist) 14.2.0 by MetrolistGroup and contributors, commit `837bf3e981fe672fa0f6a0a839017936b5235d6e`. VibeBox is not made, endorsed or supported by MetrolistGroup: please do not report VibeBox problems to them.
 
-Changes made to the original, 19 to 25 December 2026:
+Changes made to the original, 19 to 26 December 2026:
 
 - new name, icon, application ID, fonts and colours;
 - redesigned sign-in, home, player, mini player, search, library, playlist, album, account and offline screens;
@@ -33,6 +33,7 @@ Changes made to the original, 19 to 25 December 2026:
 - Windows: the small player also docks to the left, right and top edge, double click opens the program, minimising the window shows it in place at once;
 - each Android widget has its own colour and transparency;
 - Android TV: own banner, layout fixes, TV boxes without the TV flag are recognised;
+- Android TV: sign in from a phone that is already signed in (QR code or address and six digits), encrypted and only inside the home network;
 - installer for Windows (`packaging/windows`);
 - updates come from this repository; nightly, root and Shizuku update options removed;
 - about page rewritten and extended (what the program is, how it works, who develops it), opened from the profile menu and the settings;

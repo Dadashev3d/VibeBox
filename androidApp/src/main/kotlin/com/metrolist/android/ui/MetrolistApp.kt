@@ -196,6 +196,7 @@ import com.metrolist.android.ui.component.floatingBarCircle
 import com.metrolist.android.ui.components.DesktopCaptionBar
 import com.metrolist.android.ui.components.DesktopMiniPlayerHeight
 import com.metrolist.android.ui.components.MiniPlayer
+import com.metrolist.android.ui.components.SendTvLogin
 import com.metrolist.android.ui.components.calculateMiniPlayerInsets
 import com.metrolist.android.ui.components.calculateNavigationContentInset
 import com.metrolist.android.ui.components.shouldUseDesktopCaption
@@ -323,6 +324,8 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.state.applyContentRegion
+import com.metrolist.shared.tvlogin.TvLoginAddress
+import com.metrolist.shared.tvlogin.parseTvLoginLink
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
@@ -496,6 +499,8 @@ fun MetrolistApp(
             onApprovePairing = AndroidDeviceConnect.manager::approvePairing,
             onRejectPairing = AndroidDeviceConnect.manager::rejectPairing,
         )
+        var tvToSignIn by remember { mutableStateOf<TvLoginAddress?>(null) }
+        PopupContent(tvToSignIn) { address -> SendTvLogin(address, onDismiss = { tvToSignIn = null }) }
         val initialStartRoute = remember { resolveAndPersistStartupScreen() }
         val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library, Screen.Offline, Screen.EasterEgg) }
         val navigationState =
@@ -1280,6 +1285,10 @@ fun MetrolistApp(
 
                             IncomingDestination.Login -> {
                                 navigator.navigate(Screen.Login)
+                            }
+
+                            is IncomingDestination.TvLogin -> {
+                                if (!isAndroidTv) tvToSignIn = destination.address
                             }
 
                             IncomingDestination.BackupRestore -> {
@@ -2335,6 +2344,10 @@ sealed class IncomingDestination {
 
     object Login : IncomingDestination()
 
+    data class TvLogin(
+        val address: TvLoginAddress,
+    ) : IncomingDestination()
+
     object BackupRestore : IncomingDestination()
 
     object Recognition : IncomingDestination()
@@ -2476,6 +2489,7 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
 }
 
 private fun incomingUrlDestination(rawUri: String): IncomingDestination? {
+    parseTvLoginLink(rawUri)?.let { return IncomingDestination.TvLogin(it) }
     parseYouTubePodcastId(rawUri)?.let { return IncomingDestination.Podcast(it) }
     parseListenTogetherInvitation(rawUri)?.let { return IncomingDestination.ListenTogether(it) }
     extractListenTogetherRoomCode(rawUri)?.let { return IncomingDestination.ListenTogether(it) }

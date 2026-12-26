@@ -240,6 +240,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.state.coreModule
+import com.metrolist.shared.tvlogin.SendTvLoginDialog
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.Dialog
@@ -407,7 +408,12 @@ private fun DesktopWindowScope.AppContent(
         UpdateArtworkTheme()
         val matugenEnabled = Settings.shared.matugenTheme
         LaunchedEffect(matugenEnabled) {
-            if (matugenEnabled) MatugenColors.watch()
+            if (OsUtil.isWindows) {
+                // Windows has no switch for it, so a value left by an earlier version must not keep the artwork colours off.
+                if (matugenEnabled) Settings.shared.matugenTheme = false
+            } else if (matugenEnabled) {
+                MatugenColors.watch()
+            }
         }
         LaunchedEffect(colorScheme) {
             try {
@@ -501,6 +507,9 @@ private fun DesktopWindowScope.AppContent(
                         UiState.appRefreshKey++
                     },
                 )
+            }
+            PopupVisibility(visible = UiState.showSignInOnTv) {
+                SendTvLoginDialog(address = null, onDismiss = { UiState.showSignInOnTv = false })
             }
             if (UiState.showSignIn || UiState.showSwitchChannel) {
                 val isSwitchingChannel = UiState.showSwitchChannel

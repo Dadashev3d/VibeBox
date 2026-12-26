@@ -132,7 +132,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     onClick = openWidgets,
                 )
             }
-            if (host.platform == SettingsPlatform.DESKTOP) {
+            if (host.supportsMatugen) {
                 switch(
                     id = "matugen",
                     title = stringResource(Res.string.matugen_colors),
@@ -140,7 +140,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     checked = settings.matugenTheme,
                 ) { settings.matugenTheme = it }
             }
-            val matugenActive = host.platform == SettingsPlatform.DESKTOP && settings.matugenTheme
+            val matugenActive = host.supportsMatugen && settings.matugenTheme
             switch(
                 id = "materialYou",
                 title = stringResource(Res.string.material_you),

@@ -429,7 +429,8 @@ private fun editableInputActive(owner: Component?): Boolean =
 private fun isPlaybackModalActive(): Boolean {
     val window = KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
     return window is Dialog || window?.type == Window.Type.POPUP || UiState.showFloatingSearch || UiState.showShortcutsDialog ||
-        UiState.showSignIn || UiState.showSwitchChannel || UiState.showTokenLogin || UiState.showLogViewer ||
+        UiState.showSignIn || UiState.showSwitchChannel || UiState.showTokenLogin || UiState.showSignInOnTv ||
+        UiState.showLogViewer ||
         (UiState.showDeviceConnectPanel && UiState.isDeviceConnectPanelModal) || PlayerState.showAddToPlaylistSong != null ||
         PlayerState.showPlayerError || PlayerState.showContinuePlaybackPrompt
 }
@@ -858,6 +859,7 @@ private fun isComposeModalActive(): Boolean =
         UiState.showSwitchChannel ||
         UiState.showLogViewer ||
         UiState.showTokenLogin ||
+        UiState.showSignInOnTv ||
         UiState.showFloatingSearch ||
         (UiState.showDeviceConnectPanel && UiState.isDeviceConnectPanelModal) ||
         UiState.showAppearanceSettings ||

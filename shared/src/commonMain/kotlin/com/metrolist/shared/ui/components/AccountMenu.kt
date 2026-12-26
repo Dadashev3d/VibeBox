@@ -86,6 +86,7 @@ import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.settings_about_title
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.switch_youtube_channel
+import com.metrolist.shared.generated.resources.tv_login_menu
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -117,6 +118,7 @@ fun AccountMenu(
     onNavigateToHistory: (() -> Unit)? = null,
     onCheckForUpdates: (() -> Unit)? = null,
     onNavigateToAbout: (() -> Unit)? = null,
+    onSignInOnTv: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -196,6 +198,7 @@ fun AccountMenu(
                 onNavigateToHistory = onNavigateToHistory,
                 onCheckForUpdates = onCheckForUpdates,
                 onNavigateToAbout = onNavigateToAbout,
+                onSignInOnTv = onSignInOnTv,
                 onLogout = { onLogout(animateDismiss) },
                 isLoggingOut = isLoggingOut,
                 showStatistics = showStatistics,
@@ -237,6 +240,7 @@ internal fun AccountMenuContent(
     onNavigateToHistory: (() -> Unit)? = null,
     onCheckForUpdates: (() -> Unit)? = null,
     onNavigateToAbout: (() -> Unit)? = null,
+    onSignInOnTv: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -337,6 +341,24 @@ internal fun AccountMenuContent(
                         focusModifier = focusModifier,
                     )
                 }
+            }
+        }
+
+        if (isSignedIn && onSignInOnTv != null) {
+            AccountMenuGroup(Modifier.expressiveEntrance(3)) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.tv_login_menu),
+                    icon = MetrolistIcons.Filled.Tv,
+                    iconSize = 28.dp,
+                    iconTint = colorScheme.primary,
+                    trailingContent = null,
+                    first = true,
+                    last = true,
+                    onClick = {
+                        onDismiss(onSignInOnTv)
+                    },
+                    focusModifier = focusModifier,
+                )
             }
         }
 

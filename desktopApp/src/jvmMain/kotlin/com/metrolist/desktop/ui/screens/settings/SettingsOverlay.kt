@@ -400,6 +400,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         platform = SettingsPlatform.DESKTOP,
                         supportsHyprlandMiniplayerPin = canPinMiniplayer,
                         supportsTaskbarPlayer = OsUtil.isWindows,
+                        supportsMatugen = !OsUtil.isWindows,
                         onSwitchYouTubeChannel = if (AuthState.isSignedIn) ({ UiState.showSwitchChannel = true }) else null,
                         lyricsPreview = { modifier ->
                             val song = PlayerState.currentTrack

@@ -121,6 +121,7 @@ object UiState {
     var integrationsInitialPage by mutableStateOf<SettingsPageId?>(null)
 
     var showTokenLogin by mutableStateOf(false)
+    var showSignInOnTv by mutableStateOf(false)
     var showFloatingSearch by mutableStateOf(false)
     var isInlineSearchAvailable by mutableStateOf(false)
     var focusInlineSearchTrigger by mutableStateOf(0)

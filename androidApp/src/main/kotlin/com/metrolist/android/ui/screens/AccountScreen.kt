@@ -29,7 +29,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.ui.components.SendTvLogin
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.auth.AuthManager
@@ -65,8 +70,10 @@ import com.metrolist.shared.generated.resources.muzyka_quality_high_note
 import com.metrolist.shared.generated.resources.muzyka_quality_low
 import com.metrolist.shared.generated.resources.muzyka_quality_low_note
 import com.metrolist.shared.generated.resources.settings_about_title
+import com.metrolist.shared.generated.resources.tv_login_menu
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.launch
@@ -96,6 +103,8 @@ fun AccountScreen(
     val settings = Settings.shared
     val signedIn = authManager.isLoggedIn
     val colors = MaterialTheme.colorScheme
+    var sendingToTv by remember { mutableStateOf(false) }
+    PopupVisibility(visible = sendingToTv) { SendTvLogin(address = null, onDismiss = { sendingToTv = false }) }
 
     Column(
         Modifier
@@ -170,6 +179,7 @@ fun AccountScreen(
             fontSize = 14.sp,
             lineHeight = 20.sp,
         )
+        if (signedIn && !LocalIsTv.current) LinkRow(stringResource(Res.string.tv_login_menu), onClick = { sendingToTv = true })
         LinkRow(stringResource(Res.string.menu_history), onNavigateToHistory)
         LinkRow(stringResource(Res.string.muzyka_account_settings), onNavigateToSettings)
         LinkRow(

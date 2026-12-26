@@ -115,6 +115,7 @@ data class SharedSettingsHost(
     val singlePane: Boolean = false,
     val supportsHyprlandMiniplayerPin: Boolean = false,
     val supportsTaskbarPlayer: Boolean = false,
+    val supportsMatugen: Boolean = false,
     val onOpenWidgets: (() -> Unit)? = null,
     val onPageChanged: (SettingsPageId?) -> Unit = {},
     val onOpenPage: (SettingsPageId) -> Unit = {},
