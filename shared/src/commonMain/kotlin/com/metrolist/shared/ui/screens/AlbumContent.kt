@@ -54,6 +54,7 @@ import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AlbumHeader
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
@@ -218,6 +219,10 @@ fun AlbumContent(
                         (PlaylistSongSort.ORIGINAL to stringResource(Res.string.album_order_original)),
             )
         }
+
+    // While the songs load, their placeholder is the first item of the wide layout's list. A list stays with the key
+    // it was showing, so sharing the key of the item below the last song opened the album at its end.
+    val paginationKey = if (LocalIsTv.current && songs.isEmpty()) "loading_songs" else "pagination"
 
     val showPlayback = displayedSongs.isNotEmpty()
     var showListControls by remember(album.id) { mutableStateOf(false) }
@@ -423,7 +428,7 @@ fun AlbumContent(
                                             }
 
                                             if (paginationContent != null) {
-                                                item(key = "pagination") { paginationContent() }
+                                                item(key = paginationKey) { paginationContent() }
                                             }
                                             if (otherVersions.isNotEmpty() && effectiveQuery.isBlank()) {
                                                 item(key = "other_versions_title") {

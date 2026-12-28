@@ -35,6 +35,7 @@ Changes made to the original, 19 to 28 December 2026:
 - Android TV: own banner, layout fixes, TV boxes without the TV flag are recognised;
 - Android TV: sign in from a phone that is already signed in (QR code or address and six digits), encrypted and only inside the home network; the Windows app can also pass its sign-in to the TV;
 - Android TV: rows follow the remote's focus, dark splash screen, songs likely to be played next are looked up in advance (nothing is stored on the device);
+- Android TV: an album opens at its first song;
 - Windows: splash window and faster start, the Linux-only Matugen setting is hidden;
 - installer for Windows (`packaging/windows`);
 - updates come from this repository; nightly, root and Shizuku update options removed;
