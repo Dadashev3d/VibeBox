@@ -131,6 +131,7 @@ import com.metrolist.shared.ui.navigation.rememberAlbumArtworkSource
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.tv.tvFocusedSong
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselCaption
 import com.metrolist.shared.utils.formatDuration
@@ -343,6 +344,7 @@ fun SongListItem(
                 .clip(gridCellShape())
                 .background(colors.container)
                 .focusOutline(gridCellShape())
+                .tvFocusedSong(song)
                 .currentSongSemantics(isCurrent, isPlaying)
                 .combinedClickable(
                     onClick = {
@@ -574,6 +576,7 @@ fun YTGridItem(
                 .alpha(if (itemEnabled) 1f else 0.38f)
                 .clip(cellShape)
                 .focusOutline(cellShape)
+                .tvFocusedSong(item)
                 .artworkMenuActions(onMenuClick, menuActionLabel)
                 .then(if (pageArtwork != null) Modifier.navigationPageSource(pageArtwork.token) else Modifier)
                 .combinedClickable(
@@ -866,6 +869,7 @@ fun YTListItem(
                 .clip(gridCellShape())
                 .background(colors.container)
                 .focusOutline(gridCellShape())
+                .tvFocusedSong(item)
                 .currentSongSemantics(currentSong, isPlaying)
                 .then(if (pageArtwork != null) Modifier.navigationPageSource(pageArtwork.token) else Modifier)
                 .combinedClickable(

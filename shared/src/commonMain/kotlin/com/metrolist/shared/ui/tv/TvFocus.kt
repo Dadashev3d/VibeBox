@@ -2,6 +2,8 @@ package com.metrolist.shared.ui.tv
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,6 +101,30 @@ fun Modifier.tvVerticalScrollFocus(
             val target = (scrollState.value + delta).toInt().coerceIn(0, scrollState.maxValue)
             if (target == scrollState.value) return@onPreviewKeyEvent false
             scope.launch { scrollState.animateScrollTo(target) }
+            true
+        }.focusable()
+}
+
+/** Lets the remote control scroll a list of plain text, which has nothing to focus. */
+@Composable
+fun Modifier.tvVerticalScrollFocus(
+    listState: LazyListState,
+    shape: Shape = RoundedCornerShape(12.dp),
+    scrollStep: Dp = 180.dp,
+): Modifier {
+    if (!LocalIsTv.current) return this
+    val scope = rememberCoroutineScope()
+    var isFocused by remember { mutableStateOf(false) }
+    val scrollStepPx = with(LocalDensity.current) { scrollStep.toPx() }
+    return tvFocusHighlight(shape = shape)
+        .onFocusChanged { isFocused = it.isFocused }
+        .onPreviewKeyEvent { event ->
+            if (!isFocused || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (event.key) {
+                Key.DirectionDown if listState.canScrollForward -> scope.launch { listState.animateScrollBy(scrollStepPx) }
+                Key.DirectionUp if listState.canScrollBackward -> scope.launch { listState.animateScrollBy(-scrollStepPx) }
+                else -> return@onPreviewKeyEvent false
+            }
             true
         }.focusable()
 }

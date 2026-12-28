@@ -1809,6 +1809,8 @@ class MusicService :
             }
         }
         transitions.observe(sleepTimerController)
+        UpcomingStreams(player, queueCoordinator, musicVideoResolver) { song -> val _ = fetchPlaybackResource(song, wantVideo = false) }
+            .observe(serviceScope)
         serviceScope.launch {
             combine(
                 _repeatMode,

@@ -54,6 +54,8 @@ import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.tv.tvFocusedSong
+import com.metrolist.shared.ui.tv.tvRowEnd
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
@@ -85,6 +87,7 @@ internal fun HomeContinueCard(
                 .fillMaxWidth()
                 .height(if (LocalIsTv.current) 150.dp else 214.dp)
                 .clip(RoundedCornerShape(20.dp))
+                .tvRowEnd()
                 .clickable(onClick = onClick),
     ) {
         AsyncImage(url = song.previewThumbnailUrl, modifier = Modifier.fillMaxSize())
@@ -141,7 +144,7 @@ internal fun HomeRecentSongs(
         HomeTitle(stringResource(Res.string.muzyka_home_recent))
         Column(Modifier.padding(horizontal = SidePadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             songs.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.tvRowEnd(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { song ->
                         Row(
                             modifier =
@@ -150,6 +153,7 @@ internal fun HomeRecentSongs(
                                     .heightIn(min = 58.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .tvFocusedSong(song)
                                     .clickable { onClick(song) },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -181,6 +185,7 @@ internal fun HomeUserPlaylists(
     Column(Modifier.padding(top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HomeTitle(stringResource(Res.string.muzyka_home_playlists))
         LazyRow(
+            modifier = Modifier.tvRowEnd(),
             contentPadding = PaddingValues(horizontal = SidePadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

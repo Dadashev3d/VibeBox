@@ -384,6 +384,7 @@ import com.metrolist.shared.ui.screens.pageKey
 import com.metrolist.shared.ui.screens.toHomeSection
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.resolveThemeSeedColor
+import com.metrolist.shared.ui.tv.TvFocusedSong
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.utils.BlockScreenshots
@@ -395,6 +396,7 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -408,6 +410,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -1193,6 +1196,13 @@ fun MetrolistApp(
                     DisposableEffect(hostView, keepScreenOn) {
                         hostView.keepScreenOn = keepScreenOn
                         onDispose { hostView.keepScreenOn = false }
+                    }
+                    // On a TV the player starts before the first OK, so the song in the frame is found in advance.
+                    LaunchedEffect(isAndroidTv) {
+                        if (isAndroidTv) {
+                            withTimeoutOrNull(4.seconds) { TvFocusedSong.song.first { it != null } }
+                            playerConnection.ensureConnected()
+                        }
                     }
                     LaunchedEffect(isPlayerExpanded, isLandscape) {
                         if (isPlayerExpanded) {

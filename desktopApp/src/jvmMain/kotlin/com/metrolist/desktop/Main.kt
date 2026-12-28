@@ -157,6 +157,7 @@ import com.metrolist.desktop.utils.NativeMemoryTrimmer
 import com.metrolist.desktop.utils.STOP_OMARCHY_URL
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
+import com.metrolist.desktop.utils.StartupPreload
 import com.metrolist.desktop.utils.SystemMediaManager
 import com.metrolist.desktop.utils.TaskbarProgressManager
 import com.metrolist.desktop.utils.ThemeUtils
@@ -1014,6 +1015,7 @@ fun main(args: Array<String>) {
         val _ = runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
         val _ = runCatching { FastStart.readNewFiles() }
         startup.trace("main")
+        StartupPreload.classes()
         if (recoveryIndex >= 0 || pendingReport != null) {
             val reportId = pendingReport ?: args.getOrElse(recoveryIndex + 1) { "" }
             if (!OsUtil.isLinux || !WaylandScale.configureNativeWaylandBackend()) {
@@ -1132,6 +1134,7 @@ private fun runDesktopApp(args: Array<String>) {
         System.setProperty("org.bytedeco.javacpp.cachedir", File(XdgUtils.getXdgCacheHome(), "javacpp").path)
     }
     if (!DesktopSingleInstance.acquire(args)) return
+    StartupPreload.graphics()
     installGracefulShutdownSignals()
     DesktopBackupRestoreManager
         .applyPendingRestore(Settings.shared)
@@ -1190,7 +1193,8 @@ private fun runDesktopApp(args: Array<String>) {
             "update=${javaVersion.update()} patch=${javaVersion.patch()}",
     )
     AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
-    WindowsTrustStore.installAsDefault()
+    // Reads every Windows certificate. The backend waits for it, nothing goes to the network before that.
+    val trustStore = applicationScope.launch(Dispatchers.IO) { WindowsTrustStore.installAsDefault() }
     if (settings.enableLogging && System.getProperty("skiko.hardwareInfo.enabled") == null) {
         System.setProperty("skiko.hardwareInfo.enabled", "true")
     }
@@ -1221,6 +1225,7 @@ private fun runDesktopApp(args: Array<String>) {
                 DesktopSingleInstance.release()
                 exitProcess(1)
             }
+            trustStore.join()
             startup.trace("runtime")
             if (settings.enableLogging) {
                 val runtime = ManagementFactory.getRuntimeMXBean()

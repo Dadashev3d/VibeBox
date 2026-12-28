@@ -164,6 +164,7 @@ import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.tv.RequestTvFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.tv.tvRowEnd
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.artworkBlur
@@ -483,7 +484,7 @@ private fun SearchEmptyState(
                             LazyRow(
                                 state = recentSearchState,
                                 flingBehavior = recentSearchFling.forLazyRow(),
-                                modifier = Modifier.focusGroup().focusRestorer().carouselScroll(recentSearchState, recentSearchFling),
+                                modifier = Modifier.tvRowEnd().focusGroup().focusRestorer().carouselScroll(recentSearchState, recentSearchFling),
                                 horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                             ) {

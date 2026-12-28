@@ -56,6 +56,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.carousel.CarouselDefaults
+import androidx.compose.material3.carousel.CarouselItemDrawInfo
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -188,6 +189,10 @@ import com.metrolist.shared.ui.navigation.navigationPageSource
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.widthBreakpoint
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.tv.TvGallery
+import com.metrolist.shared.ui.tv.TvRow
+import com.metrolist.shared.ui.tv.tvFocusedSong
+import com.metrolist.shared.ui.tv.tvRowEnd
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -1639,6 +1644,41 @@ private fun ArtistSectionContent(
             continuationContent = continuationContent,
         )
     } else if (isLibrary) {
+        val shelfItem: @Composable (Int, @Composable (YTItem) -> Modifier, CarouselItemDrawInfo?) -> Unit = { index, artworkModifier, drawInfo ->
+            if (index == items.size) {
+                Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                    continuationContent?.invoke()
+                }
+            } else {
+                val item = items[index]
+                if (item is SongItem) {
+                    LaunchedEffect(item.id, item.duration) { onItemsVisible?.invoke(listOf(item)) }
+                }
+                YTGridItem(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                    onLongClick = { onItemLongClick(item) },
+                    fillWidth = true,
+                    squareArtwork = true,
+                    artworkModifier = artworkModifier(item),
+                    carouselItemDrawInfo = drawInfo,
+                    isCurrent = item.id == currentSongId,
+                    isPlaying = isPlaying && item.id == currentSongId,
+                    clickableMetadata = isSpacious,
+                )
+            }
+        }
+        if (LocalIsTv.current) {
+            TvGallery(
+                count = items.size + if (continuationContent != null) 1 else 0,
+                itemWidth = CarouselItemSize,
+                itemSpacing = CarouselItemSpacing,
+                contentPadding = PaddingValues(horizontal = horizontalPadding),
+            ) { index ->
+                shelfItem(index, { item -> Modifier.clip(carouselArtworkShape(item)) }, null)
+            }
+            return
+        }
         val carouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 }
         // Material 3 1.13 defaults to one item per fling; keep capped momentum with snapping.
         val carouselFling = rememberGalleryFlingBehavior(CarouselDefaults.multiBrowseFlingBehavior(carouselState))
@@ -1655,32 +1695,11 @@ private fun ArtistSectionContent(
                     .clip(RoundedCornerShape(CarouselItemCornerRadius))
                     .carouselScroll(carouselState, carouselFling),
         ) { index ->
-            if (index == items.size) {
-                Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
-                    continuationContent?.invoke()
-                }
-            } else {
-                val item = items[index]
-                if (item is SongItem) {
-                    LaunchedEffect(item.id, item.duration) { onItemsVisible?.invoke(listOf(item)) }
-                }
-                YTGridItem(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = { onItemLongClick(item) },
-                    fillWidth = true,
-                    squareArtwork = true,
-                    artworkModifier = Modifier.maskClip(carouselArtworkShape(item)),
-                    carouselItemDrawInfo = carouselItemDrawInfo,
-                    isCurrent = item.id == currentSongId,
-                    isPlaying = isPlaying && item.id == currentSongId,
-                    clickableMetadata = isSpacious,
-                )
-            }
+            shelfItem(index, { item -> Modifier.maskClip(carouselArtworkShape(item)) }, carouselItemDrawInfo)
         }
     } else if (!isVideo && isSongShelf) {
         if (isTopTracks) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding)) {
+            Column(Modifier.tvRowEnd().fillMaxWidth().padding(horizontal = horizontalPadding)) {
                 ArtistSongRows(
                     songs = remember(items) { items.take(5) },
                     isWide = isWide,
@@ -1697,16 +1716,7 @@ private fun ArtistSectionContent(
             }
         } else {
             val pages = remember(items, songRows) { items.chunked(songRows) }
-            val pagerState = rememberPagerState { pages.size + if (continuationContent != null) 1 else 0 }
-            val flingBehavior = PagerDefaults.flingBehavior(pagerState)
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.heightIn(min = 56.dp * songRows).carouselScroll(pagerState, flingBehavior),
-                contentPadding = PaddingValues(horizontal = horizontalPadding),
-                pageSpacing = if (isWide) horizontalPadding else 8.dp,
-                flingBehavior = flingBehavior,
-                verticalAlignment = Alignment.Top,
-            ) { page ->
+            val songPage: @Composable (Int) -> Unit = { page ->
                 if (page == pages.size) {
                     Box(Modifier.fillMaxWidth().height(56.dp * songRows), contentAlignment = Alignment.Center) {
                         continuationContent?.invoke()
@@ -1727,6 +1737,30 @@ private fun ArtistSectionContent(
                     )
                 }
             }
+            if (LocalIsTv.current) {
+                TvRow(
+                    itemSpacing = if (isWide) horizontalPadding else 8.dp,
+                    contentPadding = PaddingValues(horizontal = horizontalPadding),
+                    modifier = Modifier.heightIn(min = 56.dp * songRows),
+                ) {
+                    items(pages.size + if (continuationContent != null) 1 else 0) { page ->
+                        Box(Modifier.fillParentMaxWidth()) { songPage(page) }
+                    }
+                }
+                return
+            }
+            val pagerState = rememberPagerState { pages.size + if (continuationContent != null) 1 else 0 }
+            val flingBehavior = PagerDefaults.flingBehavior(pagerState)
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.heightIn(min = 56.dp * songRows).carouselScroll(pagerState, flingBehavior),
+                contentPadding = PaddingValues(horizontal = horizontalPadding),
+                pageSpacing = if (isWide) horizontalPadding else 8.dp,
+                flingBehavior = flingBehavior,
+                verticalAlignment = Alignment.Top,
+            ) { page ->
+                songPage(page)
+            }
         }
     } else {
         val imageSize =
@@ -1735,22 +1769,7 @@ private fun ArtistSectionContent(
             } else {
                 CarouselItemSize
             }
-        val carouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 }
-        // Material 3 1.13 defaults to one item per fling; keep capped momentum with snapping.
-        val carouselFling = rememberGalleryFlingBehavior(CarouselDefaults.multiBrowseFlingBehavior(carouselState))
-        HorizontalMultiBrowseCarousel(
-            state = carouselState,
-            flingBehavior = carouselFling,
-            preferredItemWidth = imageSize,
-            itemSpacing = if (isVideo) 12.dp else CarouselItemSpacing,
-            contentPadding = PaddingValues(0.dp),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = horizontalPadding)
-                    .clip(RoundedCornerShape(CarouselItemCornerRadius))
-                    .carouselScroll(carouselState, carouselFling),
-        ) { index ->
+        val shelfItem: @Composable (Int, @Composable (YTItem) -> Modifier, CarouselItemDrawInfo?) -> Unit = { index, artworkModifier, drawInfo ->
             if (index == items.size) {
                 Box(Modifier.fillMaxWidth().height(imageSize), contentAlignment = Alignment.Center) {
                     continuationContent?.invoke()
@@ -1777,8 +1796,8 @@ private fun ArtistSectionContent(
                         imageSize = imageSize,
                         fillWidth = true,
                         squareArtwork = true,
-                        artworkModifier = Modifier.maskClip(carouselArtworkShape(item)),
-                        carouselItemDrawInfo = carouselItemDrawInfo,
+                        artworkModifier = artworkModifier(item),
+                        carouselItemDrawInfo = drawInfo,
                         onAlbumPlay = onPlayItem?.let { play -> { play(item) } }.takeIf { item is AlbumItem },
                         contentPadding = 0.dp,
                         isCurrent = item is SongItem && item.id == currentSongId,
@@ -1811,6 +1830,35 @@ private fun ArtistSectionContent(
                 }
             }
         }
+        if (LocalIsTv.current) {
+            TvGallery(
+                count = items.size + if (continuationContent != null) 1 else 0,
+                itemWidth = imageSize,
+                itemSpacing = if (isVideo) 12.dp else CarouselItemSpacing,
+                contentPadding = PaddingValues(horizontal = horizontalPadding),
+            ) { index ->
+                shelfItem(index, { item -> Modifier.clip(carouselArtworkShape(item)) }, null)
+            }
+            return
+        }
+        val carouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 }
+        // Material 3 1.13 defaults to one item per fling; keep capped momentum with snapping.
+        val carouselFling = rememberGalleryFlingBehavior(CarouselDefaults.multiBrowseFlingBehavior(carouselState))
+        HorizontalMultiBrowseCarousel(
+            state = carouselState,
+            flingBehavior = carouselFling,
+            preferredItemWidth = imageSize,
+            itemSpacing = if (isVideo) 12.dp else CarouselItemSpacing,
+            contentPadding = PaddingValues(0.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding)
+                    .clip(RoundedCornerShape(CarouselItemCornerRadius))
+                    .carouselScroll(carouselState, carouselFling),
+        ) { index ->
+            shelfItem(index, { item -> Modifier.maskClip(carouselArtworkShape(item)) }, carouselItemDrawInfo)
+        }
     }
 }
 
@@ -1837,6 +1885,7 @@ private fun ArtistWideSpotlightSection(
         Row(
             modifier =
                 Modifier
+                    .tvRowEnd()
                     .widthIn(max = ContentMaxWidth)
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 12.dp),
@@ -2019,6 +2068,7 @@ private fun ArtistCompactSongColumn(
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(colors.container)
                                 .currentSongSemantics(isCurrent, isSongPlaying)
+                                .tvFocusedSong(song)
                                 .clickable { onSongClick(song) }
                                 .onSecondaryClick { onSongMenu(song) }
                                 .padding(horizontal = 6.dp, vertical = 5.dp),
@@ -2193,6 +2243,7 @@ private fun ArtistSongListItem(
                 .clip(if (isCurrent) CircleShape else RoundedCornerShape(8.dp))
                 .background(colors.container)
                 .currentSongSemantics(isCurrent, isPlaying)
+                .tvFocusedSong(song)
                 .clickable(onClick = onClick)
                 .onSecondaryClick(onMenuClick)
                 .padding(horizontal = 8.dp, vertical = 4.dp),

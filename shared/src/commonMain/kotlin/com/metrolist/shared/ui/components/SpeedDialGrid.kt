@@ -125,6 +125,8 @@ import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.tv.tvFocusedSong
+import com.metrolist.shared.ui.tv.tvRowEnd
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.isDesktop
@@ -289,6 +291,7 @@ fun SpeedDialGrid(
                         .fillMaxWidth()
                         .height(gridHeight)
                         .clipToBounds()
+                        .tvRowEnd()
                         .focusGroup()
                         .carouselScroll(gridState, flingBehavior),
                 contentPadding = contentPadding,
@@ -488,6 +491,7 @@ fun SpeedDialGridItem(
                 .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
                 .clip(shape)
                 .focusedItemBorder(shape)
+                .tvFocusedSong(item)
                 .onPreviewKeyEvent { event ->
                     if (enabled && event.type == KeyEventType.KeyDown &&
                         (event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)) &&

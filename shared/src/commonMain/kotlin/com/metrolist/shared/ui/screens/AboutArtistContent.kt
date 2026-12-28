@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -111,11 +112,14 @@ import com.metrolist.shared.generated.resources.show_more
 import com.metrolist.shared.generated.resources.subscribers
 import com.metrolist.shared.generated.resources.total_views
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
+import com.metrolist.shared.ui.tv.TvGallery
+import com.metrolist.shared.ui.tv.tvVerticalScrollFocus
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.parseAudienceCount
@@ -307,6 +311,19 @@ fun AboutArtistContent(
                     val focusedWidth = minOf(minOf(maxWidth, GALLERY_MAX_WIDTH) - peekWidth, heightLimit * GALLERY_RATIO)
                     val carouselWidth = focusedWidth + peekWidth
                     val flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(galleryState)
+                    if (LocalIsTv.current) {
+                        TvGallery(
+                            count = galleryPhotos.size,
+                            itemWidth = focusedWidth,
+                            itemSpacing = CAROUSEL_SPACING,
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            modifier = Modifier.width(carouselWidth).height(focusedWidth / GALLERY_RATIO),
+                            stayAtEnd = false,
+                        ) { index ->
+                            Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.large)) { GalleryPhoto(index) }
+                        }
+                        return@BoxWithConstraints
+                    }
                     HorizontalCenteredHeroCarousel(
                         state = galleryState,
                         flingBehavior = flingBehavior,
@@ -544,8 +561,10 @@ fun AboutArtistContent(
                         val galleryHeight = maxHeight - 32.dp - bottomContentPadding
                         Row(Modifier.widthIn(max = ContentMaxWidth).fillMaxSize()) {
                             Column(Modifier.width(GALLERY_MAX_WIDTH).padding(vertical = 16.dp)) { Gallery(galleryHeight) }
+                            val detailsState = rememberLazyListState()
                             LazyColumn(
-                                Modifier.weight(1f).fillMaxHeight(),
+                                Modifier.weight(1f).fillMaxHeight().tvVerticalScrollFocus(detailsState),
+                                state = detailsState,
                                 contentPadding = PaddingValues(bottom = 32.dp + bottomContentPadding),
                                 userScrollEnabled = galleryInteractive,
                             ) {

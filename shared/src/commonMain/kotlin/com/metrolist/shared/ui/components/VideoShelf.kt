@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.carousel.CarouselDefaults
+import androidx.compose.material3.carousel.CarouselItemDrawInfo
 import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
@@ -29,6 +30,7 @@ import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.tv.TvGallery
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.rememberGalleryFlingBehavior
 import org.jetbrains.compose.resources.stringResource
@@ -52,21 +54,12 @@ fun VideoShelf(
     showDurationBadge: Boolean = false,
     state: CarouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 },
 ) {
-    // Material 3 1.13 defaults to one item per fling; keep capped momentum with snapping.
-    val carouselFling = rememberGalleryFlingBehavior(CarouselDefaults.multiBrowseFlingBehavior(state))
-    HorizontalMultiBrowseCarousel(
-        state = state,
-        flingBehavior = carouselFling,
-        preferredItemWidth = if (isWide) 320.dp else 280.dp,
-        itemSpacing = 12.dp,
-        contentPadding = PaddingValues(0.dp),
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(contentPadding)
-                .clip(RoundedCornerShape(CarouselItemCornerRadius))
-                .carouselScroll(state, carouselFling),
-    ) { index ->
+    @Composable
+    fun ShelfItem(
+        index: Int,
+        artworkModifier: Modifier,
+        drawInfo: CarouselItemDrawInfo?,
+    ) {
         if (index == items.size) {
             Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
                 continuationContent?.invoke()
@@ -88,8 +81,8 @@ fun VideoShelf(
                 onAlbumClick = onAlbumClick.takeIf { enabled },
                 fillWidth = true,
                 artworkAspectRatio = 16f / 9f,
-                artworkModifier = Modifier.maskClip(RoundedCornerShape(CarouselItemCornerRadius)),
-                carouselItemDrawInfo = carouselItemDrawInfo,
+                artworkModifier = artworkModifier,
+                carouselItemDrawInfo = drawInfo,
                 isCurrent = playback.isCurrent,
                 isPlaying = playback.isPlaying,
                 enabled = enabled,
@@ -97,5 +90,36 @@ fun VideoShelf(
                 clickableMetadata = isWide && !LocalIsTv.current,
             )
         }
+    }
+
+    val itemWidth = if (isWide) 320.dp else 280.dp
+    if (LocalIsTv.current) {
+        TvGallery(
+            count = items.size + if (continuationContent != null) 1 else 0,
+            itemWidth = itemWidth,
+            itemSpacing = 12.dp,
+            contentPadding = contentPadding,
+            modifier = modifier.fillMaxWidth(),
+        ) { index ->
+            ShelfItem(index, Modifier.clip(RoundedCornerShape(CarouselItemCornerRadius)), null)
+        }
+        return
+    }
+    // Material 3 1.13 defaults to one item per fling; keep capped momentum with snapping.
+    val carouselFling = rememberGalleryFlingBehavior(CarouselDefaults.multiBrowseFlingBehavior(state))
+    HorizontalMultiBrowseCarousel(
+        state = state,
+        flingBehavior = carouselFling,
+        preferredItemWidth = itemWidth,
+        itemSpacing = 12.dp,
+        contentPadding = PaddingValues(0.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(contentPadding)
+                .clip(RoundedCornerShape(CarouselItemCornerRadius))
+                .carouselScroll(state, carouselFling),
+    ) { index ->
+        ShelfItem(index, Modifier.maskClip(RoundedCornerShape(CarouselItemCornerRadius)), carouselItemDrawInfo)
     }
 }

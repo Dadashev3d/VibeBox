@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.carousel.CarouselDefaults
+import androidx.compose.material3.carousel.CarouselItemDrawInfo
 import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
@@ -143,6 +144,7 @@ import com.metrolist.shared.generated.resources.statistics_time
 import com.metrolist.shared.generated.resources.wrapped
 import com.metrolist.shared.generated.resources.wrapped_short
 import com.metrolist.shared.settings.AiSongLabels
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.CollapsingTopAppBar
 import com.metrolist.shared.ui.components.DropdownMenu
 import com.metrolist.shared.ui.components.ExpressiveFilterChip
@@ -172,6 +174,7 @@ import com.metrolist.shared.ui.statistics.canExportStatistics
 import com.metrolist.shared.ui.statistics.statisticsAlbumSongs
 import com.metrolist.shared.ui.statistics.statisticsDateRangeLabel
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.tv.TvGallery
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselCaption
@@ -1040,20 +1043,7 @@ private fun StatisticsCarousel(
                     MaterialTheme.typography.bodySmall.lineHeight
                         .toDp()
                 }
-            val carouselFling = rememberGalleryFlingBehavior(CarouselDefaults.multiBrowseFlingBehavior(carouselState))
-            HorizontalMultiBrowseCarousel(
-                state = carouselState,
-                flingBehavior = carouselFling,
-                preferredItemWidth = size,
-                itemSpacing = GridTileSpacing,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .clip(RoundedCornerShape(CarouselItemCornerRadius))
-                        .carouselScroll(carouselState, carouselFling),
-                contentPadding = PaddingValues(0.dp),
-            ) { index ->
+            val shelfItem: @Composable (Int, @Composable (Shape) -> Modifier, CarouselItemDrawInfo?) -> Unit = { index, clipArtwork, drawInfo ->
                 val item = items[index]
                 if (item.id.startsWith("track:")) isHiddenByAiLabel(item.id.removePrefix("track:"))
                 LaunchedEffect(item.id, artistLookupGeneration) { onItemVisible?.invoke(item) }
@@ -1067,10 +1057,10 @@ private fun StatisticsCarousel(
                             onItemClick(item)
                         }, onLongClick = onItemMenu?.let { { it(item) } }),
                 ) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(1f).maskClip(shape)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).then(clipArtwork(shape))) {
                         AsyncImage(item.thumbnailUrl, Modifier.fillMaxSize())
                     }
-                    Column(Modifier.carouselCaption(carouselItemDrawInfo)) {
+                    Column(Modifier.carouselCaption(drawInfo)) {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             item.rankedTitle,
@@ -1089,6 +1079,33 @@ private fun StatisticsCarousel(
                         )
                     }
                 }
+            }
+            if (LocalIsTv.current) {
+                TvGallery(
+                    count = items.size,
+                    itemWidth = size,
+                    itemSpacing = GridTileSpacing,
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                ) { index ->
+                    shelfItem(index, { shape -> Modifier.clip(shape) }, null)
+                }
+                return@Column
+            }
+            val carouselFling = rememberGalleryFlingBehavior(CarouselDefaults.multiBrowseFlingBehavior(carouselState))
+            HorizontalMultiBrowseCarousel(
+                state = carouselState,
+                flingBehavior = carouselFling,
+                preferredItemWidth = size,
+                itemSpacing = GridTileSpacing,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .clip(RoundedCornerShape(CarouselItemCornerRadius))
+                        .carouselScroll(carouselState, carouselFling),
+                contentPadding = PaddingValues(0.dp),
+            ) { index ->
+                shelfItem(index, { shape -> Modifier.maskClip(shape) }, carouselItemDrawInfo)
             }
         }
     }

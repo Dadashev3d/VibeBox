@@ -441,6 +441,8 @@ val generateSidecarChecksums =
         }
     }
 
+val jnaSource = configurations.create("jnaSource") { isTransitive = false }
+dependencies.add(jnaSource.name, libs.jna)
 val syncExternalResources =
     tasks.register<Sync>("syncExternalResources") {
         dependsOn(generateSidecarChecksums)
@@ -452,6 +454,13 @@ val syncExternalResources =
 
         if (platform == "win") {
             from(project.file("src/desktopMain/resources/logo.png")) { into("windows") }
+            from(project.file("src/desktopMain/resources/splash")) { into("windows") }
+            // Otherwise JNA unpacks it into a temporary file on every start.
+            from(jnaSource.elements.map { files -> files.single().asFile }.map(archiveOps::zipTree)) {
+                include("com/sun/jna/$jnaPlatform/jnidispatch.dll")
+                eachFile { path = "windows/$name" }
+                includeEmptyDirs = false
+            }
         }
         from(sidecarChecksumResourcesDir)
     }
@@ -968,6 +977,8 @@ afterEvaluate {
             // Recording the classes while the program runs makes the first start ten times slower with this many libraries.
             // On Windows FastStart writes the archive.
             if (platform != "win") launcherJvmArgs.add("-XX:+AutoCreateSharedArchive")
+            // Shown by the launcher before Java itself is loaded, closed by the first window. Drawn by packaging/windows/splash.py.
+            if (platform == "win") launcherJvmArgs.addAll("-splash:\$APPDIR/resources/splash.png", "-Djna.boot.library.path=\$APPDIR/resources")
         }
         if (name == "createReleaseDistributableImpl" && platform == "win") {
             val classList = layout.projectDirectory.file("src/jvmMain/resources/vibebox.classlist")

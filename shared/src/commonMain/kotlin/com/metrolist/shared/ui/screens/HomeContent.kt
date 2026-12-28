@@ -118,6 +118,8 @@ import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.prefersHorizontalShelves
 import com.metrolist.shared.ui.navigation.widthBreakpoint
+import com.metrolist.shared.ui.tv.TvGallery
+import com.metrolist.shared.ui.tv.tvRowEnd
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -739,7 +741,7 @@ private fun HomeShelfHeader(
         thumbnailUrl = shelf.thumbnail,
         isArtistEndpoint = shelf.headerArtistId != null,
         artworkSeed = shelf.headerArtistId.orEmpty(),
-        modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
+        modifier = Modifier.tvRowEnd().padding(horizontal = if (isWide) 24.dp else 16.dp),
         onClick =
             if (shelf.items.isNotEmpty() || shelf.headerAction == HomeShelfHeaderAction.BROWSE || isLibraryAlbums) {
                 when (shelf.headerNavigationAction(onLocalShelfClick != null)) {
@@ -793,6 +795,31 @@ private fun HomeCarouselShelf(
     isWide: Boolean = false,
 ) {
     val imageSize = CarouselItemSize
+    if (LocalIsTv.current) {
+        TvGallery(
+            count = shelf.items.size,
+            itemWidth = imageSize,
+            itemSpacing = CarouselItemSpacing,
+            contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 16.dp),
+            key = { index -> shelf.items[index].homeKey(shelf.key, index) },
+        ) { index ->
+            CarouselItem(
+                shelf.items[index],
+                imageSize,
+                imageSize,
+                isWide,
+                isItemEnabled,
+                onItemClick,
+                onItemLongClick,
+                onArtistClick,
+                onAlbumClick,
+                onPlayAlbum,
+                currentSongId,
+                isPlaying,
+            )
+        }
+        return
+    }
     val state = rememberCarouselState { shelf.items.size }
     DesktopHorizontalScrollControls(state) {
         // Material 3 1.13 defaults to one item per fling; keep capped momentum with snapping.
@@ -1121,6 +1148,19 @@ private fun HomeGallery(
                     pageContent(page)
                 }
             }
+        }
+        return
+    }
+    if (LocalIsTv.current) {
+        TvGallery(
+            count = pageCount,
+            itemWidth = itemWidth,
+            itemSpacing = pageSpacing,
+            contentPadding = contentPadding,
+            modifier = galleryModifier,
+            key = { page -> shelf.items[page * rows].homeKey(shelf.key, page * rows) },
+        ) { page ->
+            pageContent(page)
         }
         return
     }

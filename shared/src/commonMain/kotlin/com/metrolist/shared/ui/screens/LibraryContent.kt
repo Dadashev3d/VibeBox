@@ -182,6 +182,7 @@ import com.metrolist.shared.ui.navigation.widthBreakpoint
 import com.metrolist.shared.ui.player.staticConnectedLeadingButtonShapes
 import com.metrolist.shared.ui.player.staticConnectedTrailingButtonShapes
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.tv.tvRowEnd
 import com.metrolist.shared.ui.utils.DragScrollableGrid
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.utils.containsNormalized
@@ -829,6 +830,7 @@ private fun LibraryHeader(
     Row(
         Modifier
             .fillMaxWidth()
+            .tvRowEnd()
             .horizontalScroll(rememberScrollState())
             .selectableGroup()
             .padding(top = 4.dp, bottom = 10.dp),
