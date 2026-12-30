@@ -83,12 +83,11 @@ a:focus-visible { outline: 3px solid #F2F6F5; outline-offset: 3px; }
     $("youtube").textContent = text.youtube;
     $("youtube").hidden = false;
     if (android || windows) {
-      const target = "open?url=" + encodeURIComponent("https://music.youtube.com/" + path);
       const missing = new URL(location.href);
       missing.searchParams.set("missing", "1");
       $("vibebox").href = android
-        ? "intent://" + target + "#Intent;scheme=vibebox;package=app.muzyka.player;S.browser_fallback_url=" + encodeURIComponent(missing.href) + ";end"
-        : "vibebox://" + target;
+        ? "intent://open?url=" + encodeURIComponent("https://music.youtube.com/" + path) + "#Intent;scheme=vibebox;package=app.muzyka.player;S.browser_fallback_url=" + encodeURIComponent(missing.href) + ";end"
+        : "vibebox://music.youtube.com/" + path; // Windows makes "open/?url=" of "open?url=", and VibeBox before 14.2.24 does not know it
       $("vibebox").textContent = text.vibebox;
       $("vibebox").hidden = false;
       $("vibebox").addEventListener("click", () => setTimeout(() => { if (!document.hidden) note(text.missing); }, 2500));
