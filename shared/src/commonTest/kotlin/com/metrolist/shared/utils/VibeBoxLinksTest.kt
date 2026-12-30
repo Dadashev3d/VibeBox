@@ -55,6 +55,18 @@ class VibeBoxLinksTest {
     }
 
     @Test
+    fun theSlashAddedByWindowsChangesNothing() {
+        val link = "vibebox://open/?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3Dpxwm3sqAytE%26t%3D75s"
+        assertEquals("https://music.youtube.com/watch?v=pxwm3sqAytE&t=75s", normalizeMetrolistShareUrl(link))
+        assertEquals("pxwm3sqAytE", (parseYouTubeUrl(link) as YouTubeUrlParser.ParsedUrl.Video).id)
+        listOf("playlist?list=PLabc", "browse/MPREb_1", "channel/UC1").forEach { path ->
+            val encoded = path.replace("/", "%2F").replace("?", "%3F").replace("=", "%3D")
+            assertEquals("https://music.youtube.com/$path", normalizeMetrolistShareUrl("vibebox://open/?url=https%3A%2F%2Fmusic.youtube.com%2F$encoded"))
+        }
+        assertEquals("ABCD1234", extractListenTogetherRoomCode("metrolist://open/?url=https%3A%2F%2Fmetrolist.cc%2Flisten%2FABCD1234"))
+    }
+
+    @Test
     fun strangeAddressesAreRefused() {
         assertNull(parseYouTubeUrl("https://dadashev3d.github.io/Other/?v=pxwm3sqAytE"))
         assertNull(parseYouTubeUrl("https://dadashev3d.github.io.example.com/VibeBox/?v=pxwm3sqAytE"))

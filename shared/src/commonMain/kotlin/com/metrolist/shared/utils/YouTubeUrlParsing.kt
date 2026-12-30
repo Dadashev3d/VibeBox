@@ -6,10 +6,14 @@ import io.ktor.http.Url
 private val youtubeVideoId = Regex("^[A-Za-z0-9_-]+$")
 private val listenTogetherRoomCode = Regex("^[A-Za-z0-9]{8}$")
 private val partyCodePattern = Regex("^[A-Za-z0-9_-]{1,64}$")
+private val openLinkWithSlash = Regex("^metrolist://open/+\\?", RegexOption.IGNORE_CASE)
+
+/** Windows hands the program "open/?url=" when the page has said "open?url=". */
+private fun withoutSlashOfWindows(link: String): String = link.replaceFirst(openLinkWithSlash, "metrolist://open?")
 
 /** Links from the page of VibeBox start with vibebox:// and are built like those of Metrolist. */
 fun vibeBoxLinkToMetrolist(text: String): String =
-    if (text.startsWith("vibebox://", ignoreCase = true)) "metrolist://" + text.substring("vibebox://".length) else text
+    withoutSlashOfWindows(if (text.startsWith("vibebox://", ignoreCase = true)) "metrolist://" + text.substring("vibebox://".length) else text)
 
 fun normalizeMetrolistShareUrl(text: String): String {
     val trimmed = vibeBoxLinkToMetrolist(text.trim())
@@ -85,11 +89,13 @@ fun normalizeMetrolistShareUrl(text: String): String {
 fun extractListenTogetherRoomCode(value: String?): String? {
     if (value.isNullOrBlank()) return null
     val trimmed =
-        value
-            .trim()
-            .removeSurrounding("\"")
-            .removeSurrounding("'")
-            .trim()
+        withoutSlashOfWindows(
+            value
+                .trim()
+                .removeSurrounding("\"")
+                .removeSurrounding("'")
+                .trim(),
+        )
     if (trimmed.isEmpty()) return null
 
     val target =

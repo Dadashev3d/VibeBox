@@ -16,7 +16,7 @@ On Windows, run `VibeBox-Setup.exe`; no administrator rights are needed. `VibeBo
 
 VibeBox is a modified version of [Metrolist](https://github.com/MetrolistGroup/Metrolist) 14.2.0 by MetrolistGroup and contributors, commit `837bf3e981fe672fa0f6a0a839017936b5235d6e`. VibeBox is not made, endorsed or supported by MetrolistGroup: please do not report VibeBox problems to them.
 
-Changes made to the original, 19 to 30 December 2026:
+Changes made to the original, 19 to 31 December 2026:
 
 - new name, icon, application ID, fonts and colours;
 - redesigned sign-in, home, player, mini player, search, library, playlist, album, account and offline screens;
@@ -28,7 +28,7 @@ Changes made to the original, 19 to 30 December 2026:
 - Windows: when YouTube rejects the video stream of a song, playback continues with audio only;
 - Windows: quick first start, updates download only the changed files (`VibeBox-Windows.json` of a release lists them), one taskbar button less while the small player is shown;
 - phone: holding the next or previous button winds the song;
-- shared links lead to a page where one chooses VibeBox or YouTube (`packaging/page`), both apps open `vibebox://` links;
+- shared links lead to a page where one chooses VibeBox or YouTube (`packaging/page`), both apps open `vibebox://` links (on Windows also in the form with a slash that Windows makes of them); on Android a song opened by a link no longer brings up the "Continue playback?" question;
 - played songs and pictures are no longer kept on the device, only manual downloads and their covers are; caches of earlier versions are deleted at start;
 - Windows: the small player also docks to the left, right and top edge, double click opens the program, minimising the window shows it in place at once;
 - each Android widget has its own colour and transparency;

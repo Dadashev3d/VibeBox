@@ -844,6 +844,19 @@ fun MetrolistApp(
                 }
             }
         }
+        // Playback that already runs answers the question, whoever started it.
+        val playbackActive by remember(playerConnection) { playerConnection.playbackActive() }.collectAsState(false)
+        LaunchedEffect(showContinuePlaybackPrompt, playbackActive) {
+            if (playbackActive) showContinuePlaybackPrompt = false
+        }
+        // A song opened by a link comes first; the question returns only when that song could not be played.
+        val opensSong =
+            remember(incomingIntent) {
+                when (incomingIntent?.toIncomingDestination()) {
+                    is IncomingDestination.PlayVideo, is IncomingDestination.PlaySearch -> true
+                    else -> false
+                }
+            }
 
         var searchResultsVisible by rememberSaveable { mutableStateOf(false) }
         val isAndroidTv = remember(context) { context.isAndroidTv() }
@@ -1331,6 +1344,8 @@ fun MetrolistApp(
                                             .filterIsInstance<SongItem>()
                                     }.getOrDefault(emptyList())
                                 if (songs.isNotEmpty()) {
+                                    continuePlaybackPromptHandled = true
+                                    showContinuePlaybackPrompt = false
                                     playerConnection.playQueue(songs, finite = true)
                                 } else {
                                     pendingSearchQuery = destination.query
@@ -1386,6 +1401,8 @@ fun MetrolistApp(
                                         loadMetadata = GlobalYouTubeRepository.instance::getSongMetadata,
                                         loadPlayerInformation = GlobalYouTubeRepository.instance::getSongPlayerInformation,
                                     )
+                                continuePlaybackPromptHandled = true
+                                showContinuePlaybackPrompt = false
                                 playerConnection.playSong(song, "", startPositionMs = destination.startPositionMs)
                             }
                         }
@@ -2060,7 +2077,10 @@ fun MetrolistApp(
                         DynamicNotificationPill(snackbarData)
                     }
 
-                    PopupVisibility(visible = showContinuePlaybackPrompt && startupPresentation?.released != false) {
+                    PopupVisibility(
+                        visible =
+                            showContinuePlaybackPrompt && !playbackActive && !opensSong && startupPresentation?.released != false,
+                    ) {
                         AlertDialog(
                             onDismissRequest = {
                                 playerConnection.clearPendingContinuePlayback(consumePersistedState = true)
