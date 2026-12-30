@@ -16,7 +16,7 @@ On Windows, run `VibeBox-Setup.exe`; no administrator rights are needed. `VibeBo
 
 VibeBox is a modified version of [Metrolist](https://github.com/MetrolistGroup/Metrolist) 14.2.0 by MetrolistGroup and contributors, commit `837bf3e981fe672fa0f6a0a839017936b5235d6e`. VibeBox is not made, endorsed or supported by MetrolistGroup: please do not report VibeBox problems to them.
 
-Changes made to the original, 19 to 28 December 2026:
+Changes made to the original, 19 to 30 December 2026:
 
 - new name, icon, application ID, fonts and colours;
 - redesigned sign-in, home, player, mini player, search, library, playlist, album, account and offline screens;
@@ -37,6 +37,7 @@ Changes made to the original, 19 to 28 December 2026:
 - Android TV: rows follow the remote's focus, dark splash screen, songs likely to be played next are looked up in advance (nothing is stored on the device);
 - Android TV: an album opens at its first song;
 - Windows: splash window and faster start, the Linux-only Matugen setting is hidden;
+- all platforms: animated start picture with an equalizer (`packaging/windows/splash.py`, `packaging/android/splash.py`);
 - installer for Windows (`packaging/windows`);
 - updates come from this repository; nightly, root and Shizuku update options removed;
 - about page rewritten and extended (what the program is, how it works, who develops it), opened from the profile menu and the settings;

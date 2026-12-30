@@ -2060,7 +2060,7 @@ fun MetrolistApp(
                         DynamicNotificationPill(snackbarData)
                     }
 
-                    PopupVisibility(visible = showContinuePlaybackPrompt) {
+                    PopupVisibility(visible = showContinuePlaybackPrompt && startupPresentation?.released != false) {
                         AlertDialog(
                             onDismissRequest = {
                                 playerConnection.clearPendingContinuePlayback(consumePersistedState = true)

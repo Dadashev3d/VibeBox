@@ -32,6 +32,7 @@ internal object StartupPreload {
     /** Must follow the process identity: AWT creates its first hidden window here. */
     fun graphics() {
         if (!OsUtil.isWindows) return
+        inBackground("StartupSplash") { StartupSplash.play() }
         inBackground("PreloadSkiko") { Library.load() }
         inBackground("PreloadAwt") { val _ = GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration }
     }

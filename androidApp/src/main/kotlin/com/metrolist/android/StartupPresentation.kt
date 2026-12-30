@@ -1,5 +1,8 @@
 package com.metrolist.android
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 
 internal val LocalStartupPresentation = staticCompositionLocalOf<StartupPresentation?> { null }
@@ -12,6 +15,9 @@ internal class StartupPresentation(
     var homeLaidOut = false
     var homeCacheReady = false
     var avatarReady = true
+
+    /** The start picture has given way to the content. A dialog shown before that would take the picture away and leave an empty screen. */
+    var released by mutableStateOf(false)
 
     fun keepSplash(
         nowMs: Long,

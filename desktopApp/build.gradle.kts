@@ -978,7 +978,7 @@ afterEvaluate {
             // On Windows FastStart writes the archive.
             if (platform != "win") launcherJvmArgs.add("-XX:+AutoCreateSharedArchive")
             // Shown by the launcher before Java itself is loaded, closed by the first window. Drawn by packaging/windows/splash.py.
-            if (platform == "win") launcherJvmArgs.addAll("-splash:\$APPDIR/resources/splash.png", "-Djna.boot.library.path=\$APPDIR/resources")
+            if (platform == "win") launcherJvmArgs.addAll("-splash:\$APPDIR/resources/splash.gif", "-Djna.boot.library.path=\$APPDIR/resources")
         }
         if (name == "createReleaseDistributableImpl" && platform == "win") {
             val classList = layout.projectDirectory.file("src/jvmMain/resources/vibebox.classlist")

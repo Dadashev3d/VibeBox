@@ -86,14 +86,18 @@ import com.metrolist.shared.youtube.playback.AndroidTokenProvider
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.android.ext.android.get
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
+
+private val EQUALIZER_LIMIT = 300.milliseconds
 
 internal class NavigationRestorationViewModel(
     private val savedState: SavedStateHandle,
@@ -144,6 +148,7 @@ class MainActivity : ComponentActivity() {
     private val navigationRestoration: NavigationRestorationViewModel by viewModels()
     private lateinit var startupPresentation: StartupPresentation
     private var startupTraceOpen = false
+    private var equalizerShown: CompletableDeferred<Unit>? = null
 
     // Startup tracing must work before the debug Timber tree is installed.
     @SuppressLint("LogNotTimber")
@@ -158,11 +163,13 @@ class MainActivity : ComponentActivity() {
         }
         var splashReleased = false
         try {
-            installSplashScreen().setKeepOnScreenCondition {
+            val splash = installSplashScreen()
+            val keepSplash = {
                 val now = SystemClock.elapsedRealtime()
                 val keep = startupPresentation.keepSplash(now, app.startup.isReady, recovery.isRecovering, app.restoringBackup)
                 if (!keep && !splashReleased) {
                     splashReleased = true
+                    startupPresentation.released = true
                     endStartupTrace()
                     Log.i(
                         "MetrolistStartup",
@@ -173,7 +180,16 @@ class MainActivity : ComponentActivity() {
                 }
                 keep
             }
+            // Old versions cannot move the picture while the first frame is held back.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && savedInstanceState == null) {
+                val shown = CompletableDeferred<Unit>()
+                equalizerShown = shown
+                playStartupEqualizer(keepSplash) { shown.complete(Unit) }
+            } else {
+                splash.setKeepOnScreenCondition(keepSplash)
+            }
         } catch (error: Throwable) {
+            startupPresentation.released = true
             recovery.capture(error)
         }
         super.onCreate(savedInstanceState)
@@ -233,6 +249,8 @@ class MainActivity : ComponentActivity() {
         // Main.immediate can deadlock Compose resource loading inside the startup completion event loop.
         lifecycleScope.launch(Dispatchers.Main) {
             if (!awaitStartup()) return@launch
+            // The limit is for a window that is not drawn at all, such as one started with the screen off.
+            equalizerShown?.let { withTimeoutOrNull(EQUALIZER_LIMIT) { it.await() } }
             app.recovery.run {
                 if (waitingForRestore) {
                     recreate()
